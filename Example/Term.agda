@@ -4,6 +4,7 @@ open import Example.Category
 
 module Example.Term {C : Category} where
 
+open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
 open import Function.Base using (id)
 open import Example.Context
 open import Example.Type
@@ -50,3 +51,33 @@ naturality (t [ σ ]') f eγ = naturality t f _
 
 tm-subst-cong-tm : (σ : Δ ⇒ Γ) → t ≡ s → t [ σ ]' ≡ s [ σ ]'
 tm-subst-cong-tm σ e i = e i [ σ ]'
+
+tm-subst-id-P : (t : Tm Γ T) → PathP (λ i → Tm Γ (ty-subst-id T i)) (t [ id-subst Γ ]') t
+tm-subst-id-P t i ⟨ x , γ ⟩' = t ⟨ x , γ ⟩'
+tm-subst-id-P {Γ = Γ} {T = T} t i .naturality {x = x} {y = y} {γy = γy} {γx = γx} f eγ =
+  sqFill (T ⟨ x , γx ⟩)
+         (naturality (t [ id-subst Γ ]') f eγ)
+         (naturality t f eγ)
+         (λ j → (ty-subst-id T j) ⟪ f , eγ ⟫ (t ⟨ y , γy ⟩'))
+         refl
+         i
+
+tm-subst-id : (t : Tm Γ T) → t [ id-subst Γ ]' ≡ ι[ ty-subst-id T ] t
+tm-subst-id t = sym (fromPathP (λ i → tm-subst-id-P t (~ i)))
+
+tm-subst-comp-P : {T : Ty Θ} (t : Tm Θ T) (τ : Γ ⇒ Θ) (σ : Δ ⇒ Γ)
+                → PathP (λ i → Tm Δ (ty-subst-comp T τ σ i))
+                        (t [ τ ]' [ σ ]')
+                        (t [ τ ⊚ σ ]')
+tm-subst-comp-P t τ σ i ⟨ x , δ ⟩' = t ⟨ x , func τ (func σ δ) ⟩'
+tm-subst-comp-P {T = T} t τ σ i .naturality {x = x} {y = y} {γy = γy} {γx = γx} f eγ =
+  sqFill (T ⟨ x , func τ (func σ γx) ⟩)
+         (naturality (t [ τ ]' [ σ ]') f eγ)
+         (naturality (t [ τ ⊚ σ ]') f eγ)
+         (λ j → (ty-subst-comp T τ σ j) ⟪ f , eγ ⟫ (t ⟨ y , func τ (func σ γy) ⟩'))
+         refl
+         i
+
+tm-subst-comp : (t : Tm Θ T) (τ : Γ ⇒ Θ) (σ : Δ ⇒ Γ)
+              → t [ τ ]' [ σ ]' ≡ ι[ ty-subst-comp T τ σ ] (t [ τ ⊚ σ ]')
+tm-subst-comp t τ σ = sym (fromPathP λ i → tm-subst-comp-P t τ σ (~ i))
