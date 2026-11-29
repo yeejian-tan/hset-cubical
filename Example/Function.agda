@@ -6,7 +6,7 @@ module Example.Function {C : Category} where
 
 open import Cubical.Foundations.Prelude renaming (_,_ to [_,_])
 open import Function.Base using (_∘_)
-open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
+-- open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
 
 open import Example.Context
 open import Example.Type

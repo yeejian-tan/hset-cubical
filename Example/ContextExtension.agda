@@ -4,6 +4,7 @@ open import Example.Category
 
 module Example.ContextExtension {C : Category} where
 
+open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
 open import Function.Base using (_∘_)
 open import Cubical.Foundations.Prelude renaming (_,_ to [_,_])
 open import Example.Context
@@ -64,26 +65,41 @@ ctx-ext-subst-β₁ : (σ : Δ ⇒ Γ) (t : Tm Δ (T [ σ ])) → π ⊚ ⟨ σ 
 ctx-ext-subst-β₁ σ t i .func = func σ
 ctx-ext-subst-β₁ {T = T} σ t i .naturality = uip (naturality (π ⊚ ⟨ σ , t ∈ T ⟩)) (naturality σ) i
 
--- ctx-ext-subst-β₂ : (σ : Δ ⇒ Γ) (t : Tm Δ (T [ σ ])) →
---                    ξ [ ⟨ σ , t ∈ T ⟩ ]' ≡ ι[ ty-subst-cong-subst-2-1 T (ctx-ext-subst-β₁ σ t) ] t
--- ctx-ext-subst-β₂ {T = T} σ t = {!!}
+ctx-ext-subst-β₂ : (σ : Δ ⇒ Γ) (t : Tm Δ (T [ σ ])) →
+                   ξ [ ⟨ σ , t ∈ T ⟩ ]' ≡ ι[ ty-subst-cong-subst-2-1 T (ctx-ext-subst-β₁ σ t) ] t
+ctx-ext-subst-β₂ {Δ = Δ} {T = T} σ t =
+  ≅ᵗᵐ→≡ record { eq = λ {x} δ →
+    sym (transport-loop {C = C} (λ i → p (~ i) ⟨ x , δ ⟩) (t ⟨ x , δ ⟩')) ∙ ι-term p t x δ }
+  where
+    p : T [ π ] [ ⟨ σ , t ∈ T ⟩ ] ≡ T [ σ ]
+    p = ty-subst-cong-subst-2-1 T (ctx-ext-subst-β₁ σ t)
 
 ctx-ext-subst-η : (τ : Δ ⇒ Γ ,, T) → ⟨ π ⊚ τ , ext-subst-to-term τ ∈ T ⟩ ≡ τ
 ctx-ext-subst-η τ i .func = func τ
 ctx-ext-subst-η {T = T} τ i .naturality = uip (naturality ⟨ π ⊚ τ , ext-subst-to-term τ ∈ T ⟩) (naturality τ) i
 
-conv-eta : (S : Ty (Γ ,, T)) (τ : Δ ⇒ Γ ,, T) →
-         Tm Δ (S [ τ ]) →
-         Tm Δ (S [ ⟨ π ⊚ τ , ext-subst-to-term τ ∈ T ⟩ ])
+conv-eta : (S : Ty (Γ ,, T)) (τ : Δ ⇒ Γ ,, T)
+         → Tm Δ (S [ τ ])
+         → Tm Δ (S [ ⟨ π ⊚ τ , ext-subst-to-term τ ∈ T ⟩ ])
 conv-eta {Δ = Δ} S τ c = subst (Tm Δ) (λ i → S [ ctx-ext-subst-η τ (~ i) ]) c
+
+ctx-ext-subst-cong-subst : {σ σ' : Δ ⇒ Γ} (ε : σ ≡ σ') (t : Tm Δ (T [ σ' ])) →
+                           ⟨ σ , ι[ ty-subst-cong-subst ε T ] t ∈ T ⟩ ≡ ⟨ σ' , t ∈ T ⟩
+ctx-ext-subst-cong-subst {Δ = Δ} {T = T} ε t i = ⟨ ε i , transp (λ j → Tm Δ (T [ ε (i ∨ (~ j)) ])) i t ∈ T ⟩
+
+ctx-ext-subst-cong-tm : (σ : Δ ⇒ Γ) {t t' : Tm Δ (T [ σ ])} → t ≡ t' → ⟨ σ , t ∈ T ⟩ ≡ ⟨ σ , t' ∈ T ⟩
+ctx-ext-subst-cong-tm {T = T} σ e i = ⟨ σ , (e i) ∈ T ⟩
 
 tm-to-subst : Tm Γ T → Γ ⇒ Γ ,, T
 tm-to-subst {Γ = Γ}{T = T} t = ⟨ id-subst Γ , t [ id-subst Γ ]' ∈ T ⟩
 
 _/v = tm-to-subst
 
-ctx-ext-subst-cong-tm : (σ : Δ ⇒ Γ) {t t' : Tm Δ (T [ σ ])} → t ≡ t' → ⟨ σ , t ∈ T ⟩ ≡ ⟨ σ , t' ∈ T ⟩
-ctx-ext-subst-cong-tm {T = T} σ e i = ⟨ σ , (e i) ∈ T ⟩
-
 /v-cong : {t t' : Tm Γ T} → t ≡ t' → t /v ≡ t' /v
 /v-cong e = ctx-ext-subst-cong-tm _ (tm-subst-cong-tm _ e)
+
+_⊹ : (σ : Δ ⇒ Γ) → Δ ,, T [ σ ] ⇒ Γ ,, T
+_⊹ {Δ = Δ} {T = T} σ = ⟨ σ ⊚ π , ι⁻¹[ ty-subst-comp T σ π ] ξ ∈ T ⟩
+
+⊹-π-comm : (σ : Δ ⇒ Γ) → π {T = T} ⊚ (σ ⊹) ≡ σ ⊚ π
+⊹-π-comm {T = T} σ = ctx-ext-subst-β₁ (σ ⊚ π) (ι⁻¹[ ty-subst-comp T σ π ] ξ)

@@ -4,7 +4,7 @@ open import Example.Category
 
 module Example.Term {C : Category} where
 
-open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
+-- open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
 open import Function.Base using (id)
 open import Example.Context
 open import Example.Type
@@ -49,6 +49,23 @@ _[_]' : Tm Γ T → (σ : Δ ⇒ Γ) → Tm Δ (T [ σ ])
 (t [ σ ]') ⟨ x , δ ⟩' = t ⟨ x , func σ δ ⟩'
 naturality (t [ σ ]') f eγ = naturality t f _
 
+record _≅ᵗᵐ_ {Γ : Ctx C} {T : Ty Γ} (t s : Tm Γ T) : Set where
+  field
+    eq : ∀ {x} γ → t ⟨ x , γ ⟩' ≡ s ⟨ x , γ ⟩'
+open _≅ᵗᵐ_ public
+
+≅ᵗᵐ→≡ : {t s : Tm Γ T} → t ≅ᵗᵐ s → t ≡ s
+≅ᵗᵐ→≡ {t = t} {s = s} t~s i ⟨ x , γ ⟩' = t~s .eq {x} γ i
+≅ᵗᵐ→≡ {T = T} {t = t} {s = s} t~s i .naturality {x = x} {γy = γy} {γx = γx} f eγ =
+  sqFill (T ⟨ x , γx ⟩)
+         (naturality t f eγ)
+         (naturality s f eγ)
+         (λ j → T ⟪ f , eγ ⟫ (t~s .eq γy j))
+         (λ j → t~s .eq γx j)
+         i
+-- i = i0 ⊢ t .naturality f eγ
+-- i = i1 ⊢ s .naturality f eγ
+
 tm-subst-cong-tm : (σ : Δ ⇒ Γ) → t ≡ s → t [ σ ]' ≡ s [ σ ]'
 tm-subst-cong-tm σ e i = e i [ σ ]'
 
@@ -81,3 +98,18 @@ tm-subst-comp-P {T = T} t τ σ i .naturality {x = x} {y = y} {γy = γy} {γx =
 tm-subst-comp : (t : Tm Θ T) (τ : Γ ⇒ Θ) (σ : Δ ⇒ Γ)
               → t [ τ ]' [ σ ]' ≡ ι[ ty-subst-comp T τ σ ] (t [ τ ⊚ σ ]')
 tm-subst-comp t τ σ = sym (fromPathP λ i → tm-subst-comp-P t τ σ (~ i))
+
+-- need these for ctx-ext-subst-β₂:
+-- cells of ι[ q ] s are cells of s, transported along q
+ι-term : (q : T ≡ S) (s : Tm Γ S) (x : Obj) (γ : Γ ⟨ x ⟩)
+       → transport (λ i → q (~ i) ⟨ x , γ ⟩) (s ⟨ x , γ ⟩') ≡ (ι[ q ] s) ⟨ x , γ ⟩'
+ι-term {Γ = Γ} q s x γ = fromPathP (λ i → transport-filler (λ j → Tm Γ (q (~ j))) s i ⟨ x , γ ⟩')
+
+-- transport along a loop of types is the id
+transport-loop : {A : Set} (L : A ≡ A) (a : A) → transport L a ≡ a
+transport-loop L a =
+    transport L a
+  ≡⟨ cong (λ q → transport q a) (uip L refl) ⟩
+    transport refl a
+  ≡⟨ transportRefl a ⟩
+    a ∎

@@ -6,16 +6,12 @@ module Example.Type {C : Category} where
 
 open import Example.Context
 open import Cubical.Foundations.Prelude renaming (_,_ to [_,_])
-open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
+-- open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
 open import Example.SubstitutionEquality 
 
 open import Function.Base hiding (_⟨_⟩_)
 
 open Category C
-
--- infix 10 _↣_
--- infix 1 _≅ᵗʸ_
--- infixl 20 _⊙_
 
 private
   variable
@@ -177,11 +173,10 @@ ty-subst-comp {Δ = Δ} T τ σ i .ty-comp {f = f} {g = g} {eq-γ-zy = eq-γ-zy}
          i
 
 ty-subst-cong-ty : (σ : Δ ⇒ Γ) → T ≡ S → T [ σ ] ≡ S [ σ ]
-ty-subst-cong-ty σ e i = (e i) [ σ ]
+ty-subst-cong-ty σ e i = e i [ σ ]
 
 ty-subst-cong-subst : {σ τ : Δ ⇒ Γ} → σ ≡ τ → (T : Ty Γ) → T [ σ ] ≡ T [ τ ]
 ty-subst-cong-subst e T = cong (T [_]) e
-
 
 ty-subst-cong-subst-2-1 : {σ1 : Γ ⇒ Δ} {σ2 : Δ ⇒ Θ} {τ : Γ ⇒ Θ}
                           (T : Ty Θ) → σ2 ⊚ σ1 ≡ τ →
@@ -192,3 +187,115 @@ ty-subst-cong-subst-2-1 {σ1 = σ1} {σ2 = σ2} {τ = τ} T ε =
     T [ σ2 ⊚ σ1 ]
   ≡⟨ cong (T [_]) ε ⟩
     T [ τ ] ∎
+
+record _↣_ {Γ : Ctx C} (T : Ty Γ) (S : Ty Γ) : Set where
+  no-eta-equality
+  field
+    func : ∀ {x} {γ} → T ⟨ x , γ ⟩ → S ⟨ x , γ ⟩
+    naturality : ∀ {x y} {f : Hom x y} {γy : Γ ⟨ y ⟩} {γx : Γ ⟨ x ⟩} {eγ : Γ ⟪ f ⟫ γy ≡ γx} {t : T ⟨ y , γy ⟩} →
+                 S ⟪ f , eγ ⟫ (func t) ≡ func (T ⟪ f , eγ ⟫ t)
+open _↣_ public
+
+id-trans : (T : Ty Γ) → T ↣ T
+func (id-trans T) = id
+naturality (id-trans T) = refl
+
+_⊙_ : S ↣ T → R ↣ S → R ↣ T
+func (φ ⊙ η) = func φ ∘ func η
+naturality (_⊙_ {S = S}{T = T}{R = R} φ η) {f = f}{eγ = eγ} {t = r} =
+    T ⟪ f , eγ ⟫ func φ (func η r)
+  ≡⟨ naturality φ ⟩
+    func φ (S ⟪ f , eγ ⟫ func η r)
+  ≡⟨ cong (func φ) (naturality η) ⟩
+    func φ (func η (R ⟪ f , eγ ⟫ r)) ∎
+
+id-trans-unitʳ : {η : T ↣ S} → η ⊙ id-trans T ≡ η
+id-trans-unitʳ {η = η} i .func = func η
+id-trans-unitʳ {T = T} {η = η} i .naturality = uip (naturality (η ⊙ id-trans T)) (naturality η) i
+
+id-trans-unitˡ : {η : T ↣ S} → id-trans S ⊙ η ≡ η
+id-trans-unitˡ {η = η} i .func = func η
+id-trans-unitˡ {S = S} {η = η} i .naturality = uip (naturality (id-trans S ⊙ η)) (naturality η) i
+
+⊙-assoc : {T₁ : Ty Γ} {T₂ : Ty Γ} {T₃ : Ty Γ} {T₄ : Ty Γ}
+          {η₃₄ : T₃ ↣ T₄} {η₂₃ : T₂ ↣ T₃} {η₁₂ : T₁ ↣ T₂} →
+          (η₃₄ ⊙ η₂₃) ⊙ η₁₂ ≡ η₃₄ ⊙ (η₂₃ ⊙ η₁₂)
+⊙-assoc {η₃₄ = η₃₄} {η₂₃ = η₂₃} {η₁₂ = η₁₂} i .func = func η₃₄ ∘ func η₂₃ ∘ func η₁₂
+⊙-assoc {η₃₄ = η₃₄} {η₂₃ = η₂₃} {η₁₂ = η₁₂} i .naturality =
+  uip (naturality ((η₃₄ ⊙ η₂₃) ⊙ η₁₂)) (naturality (η₃₄ ⊙ (η₂₃ ⊙ η₁₂))) i
+
+⊙-congʳ : {φ : S ↣ T} {η η' : R ↣ S} → η ≡ η' → φ ⊙ η ≡ φ ⊙ η'
+⊙-congʳ {φ = φ} e i = φ ⊙ e i
+
+⊙-congˡ : {φ φ' : S ↣ T} {η : R ↣ S} → φ ≡ φ' → φ ⊙ η ≡ φ' ⊙ η
+⊙-congˡ {η = η} e i = e i ⊙ η
+
+record _≅ᵗʸ_ {Γ : Ctx C} (T : Ty Γ) (S : Ty Γ) : Set₁ where
+  no-eta-equality
+  field
+    from : T ↣ S
+    to : S ↣ T
+    isoˡ : to ⊙ from ≡ id-trans T
+    isoʳ : from ⊙ to ≡ id-trans S
+open _≅ᵗʸ_ public
+
+infix 10 _↣_
+infix 1 _≅ᵗʸ_
+infixl 20 _⊙_
+
+reflᵗʸ : T ≅ᵗʸ T
+reflᵗʸ {T = T} .from = id-trans T
+reflᵗʸ {T = T} .to = id-trans T
+reflᵗʸ {T = T} .isoˡ i .func = id
+reflᵗʸ {T = T} .isoˡ i .naturality = uip (naturality (id-trans T ⊙ id-trans T)) refl i
+reflᵗʸ {T = T} .isoʳ i .func = id
+reflᵗʸ {T = T} .isoʳ i .naturality = uip (naturality (id-trans T ⊙ id-trans T)) refl i
+
+symᵗʸ : S ≅ᵗʸ T → T ≅ᵗʸ S
+symᵗʸ S=T .from = to S=T
+symᵗʸ S=T .to   = from S=T
+symᵗʸ S=T .isoˡ = isoʳ S=T
+symᵗʸ S=T .isoʳ = isoˡ S=T
+
+transᵗʸ : S ≅ᵗʸ T → T ≅ᵗʸ R → S ≅ᵗʸ R
+transᵗʸ S=T T=R .from = from T=R ⊙ from S=T
+transᵗʸ S=T T=R .to   = to S=T ⊙ to T=R
+transᵗʸ {S = S} {T = T} S=T T=R .isoˡ =
+    (to S=T ⊙ to T=R) ⊙ (from T=R ⊙ from S=T)
+  ≡⟨ ⊙-assoc ⟩
+    to S=T ⊙ (to T=R ⊙ (from T=R ⊙ from S=T))
+  ≡⟨ ⊙-congʳ (sym ⊙-assoc) ⟩
+    to S=T ⊙ ((to T=R ⊙ from T=R) ⊙ from S=T)
+  ≡⟨ ⊙-congʳ (⊙-congˡ (isoˡ T=R)) ⟩
+    to S=T ⊙ (id-trans T ⊙ from S=T)
+  ≡⟨ ⊙-congʳ id-trans-unitˡ ⟩
+    to S=T ⊙ from S=T
+  ≡⟨ isoˡ S=T ⟩
+    id-trans S ∎
+transᵗʸ {T = T} {R = R} S=T T=R .isoʳ =
+    (from T=R ⊙ from S=T) ⊙ (to S=T ⊙ to T=R)
+  ≡⟨ ⊙-assoc ⟩
+    from T=R ⊙ (from S=T ⊙ (to S=T ⊙ to T=R))
+  ≡⟨ ⊙-congʳ (sym ⊙-assoc) ⟩
+    from T=R ⊙ ((from S=T ⊙ to S=T) ⊙ to T=R)
+  ≡⟨ ⊙-congʳ (⊙-congˡ (isoʳ S=T)) ⟩
+    from T=R ⊙ (id-trans T ⊙ to T=R)
+  ≡⟨ ⊙-congʳ id-trans-unitˡ ⟩
+    from T=R ⊙ to T=R
+  ≡⟨ isoʳ T=R ⟩
+    id-trans R ∎
+
+≡→≅ᵗʸ : {Γ : Ctx C} {T S : Ty Γ} → T ≡ S → T ≅ᵗʸ S
+≡→≅ᵗʸ {T = T} T=S = subst (T ≅ᵗʸ_) T=S reflᵗʸ
+
+-- ty-subst-cong-subst-2-2 : {Δ' : Ctx C} {σ1 : Γ ⇒ Δ} {σ2 : Δ ⇒ Θ} {τ1 : Γ ⇒ Δ'} {τ2 : Δ' ⇒ Θ}
+--                           (T : Ty Θ) → σ2 ⊚ σ1 ≡ τ2 ⊚ τ1 →
+--                           T [ σ2 ] [ σ1 ] ≅ᵗʸ T [ τ2 ] [ τ1 ]
+-- ty-subst-cong-subst-2-2 {τ1 = τ1} {τ2 = τ2} T ε =
+--   ≡→≅ᵗʸ (ty-subst-cong-subst-2-1 T ε ∙ sym (ty-subst-comp T τ2 τ1))
+
+-- record _≅ᵉ_ {T S : Ty Γ} (e1 e2 : T ≅ᵗʸ S) : Set where
+--   no-eta-equality
+--   field
+--     from-eq : from e1 ≡ from e2
+-- open _≅ᵉ_ public

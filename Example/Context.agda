@@ -5,7 +5,7 @@ open import Example.Category
 open import Cubical.Foundations.Prelude
 open import Data.Unit.Base using (⊤; tt)
 open import Function.Base using (id; _∘_)
-open import Agda.Builtin.Cubical.SqFill renaming (prim^sqFill to sqFill)
+open import Agda.Builtin.Cubical.SqFill
 
 record Ctx (C : Category) : Set₁ where
   no-eta-equality
@@ -20,7 +20,9 @@ record Ctx (C : Category) : Set₁ where
 open Ctx public renaming (ctx-cell to _⟨_⟩; ctx-hom to _⟪_⟫_)
 
 -- postulate
+--   sqFill : ∀ {ℓ} (A : Type ℓ) → SqFill A
 --   uip : ∀{ℓ} {A : Type ℓ} {x y : A} (p q : x ≡ y) → p ≡ q
+sqFill = prim^sqFill
 uip : ∀{ℓ} {A : Type ℓ} {x y : A} (p q : x ≡ y) → p ≡ q
 uip {A = A} p q = sqFill A p q refl refl
 
