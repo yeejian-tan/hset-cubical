@@ -5,10 +5,17 @@ open import SqFillDef
 open import Agda.Builtin.Sigma
 
 module SqFillSigma where
-  module _ {ℓ ℓ'} (A : Type ℓ) (SqFillA : SqFill A) (B : A → Type ℓ') (SqFillB : (x : A) → SqFill (B x)) where
-    SqFillSigma : SqFill (Σ A (λ a → B a))
-    SqFillSigma {lu} {ld} l {ru} {rd} r u d i j .fst = SqFillA (cong fst l) (cong fst r) (cong fst u) (cong fst d) i j
-    SqFillSigma {lu} {ld} l {ru} {rd} r u d i j .snd = outS (sqb i j)
+  -- The base filler is only used at the corner a₀₀ (to build sqa), so it is
+  -- asked for only there; the fibre filler is used at the transported
+  -- corner (sqa i j), so it must be a full SqFill.  Restricting the base
+  -- lets a data type recurse into SqFillΣFrom on a constructor argument
+  -- (e.g. PathP' in IU), as long as the fibre does not mention the type
+  -- being defined (otherwise see SqFillWGeneral).
+  module _ {ℓ ℓ'} (A : Type ℓ) (B : A → Type ℓ') where
+    SqFillΣFrom : {a₀₀ : A} {b₀₀ : B a₀₀} → SqFillFrom a₀₀ → ((x : A) → SqFill (B x))
+                → SqFillFrom {A = Σ A B} (a₀₀ , b₀₀)
+    SqFillΣFrom {a₀₀} {b₀₀} SqFillA SqFillB {ld} l {ru} {rd} r u d i j .fst = SqFillA (cong fst l) (cong fst r) (cong fst u) (cong fst d) i j
+    SqFillΣFrom {a₀₀} {b₀₀} SqFillA SqFillB {ld} l {ru} {rd} r u d i j .snd = outS (sqb i j)
         where
         sqa : Square (cong fst l) (cong fst r) (cong fst u) (cong fst d)
         sqa = SqFillA (cong fst l) (cong fst r) (cong fst u) (cong fst d)
@@ -17,9 +24,9 @@ module SqFillSigma where
         spread i j i' j' k = sqa (if k then i' else i end) (if k then j' else j end)
 
         lub : B (sqa i0 i0)
-        lub = snd lu
+        lub = b₀₀
         lub' : B (sqa i j)
-        lub' = transport (λ k → B (spread i0 i0 i j k)) lub
+        lub' = transp (λ k → B (spread i0 i0 i j k)) i0 lub
         LemmaLU : PathP (λ k → B (spread i0 i0 i j k)) lub lub'
         LemmaLU k = transp (λ l → B (spread i0 i0 i j (k ∧ l))) (~ k) lub
 
@@ -107,4 +114,6 @@ module SqFillSigma where
                             k (j' = i0) → LemmaU (~ k) i'
                             k (j' = i1) → LemmaD (~ k) i') (outS (sqb' i' j')))
 
-  {-# BUILTIN SQFILLSIGMA SqFillSigma #-}
+  module _ {ℓ ℓ'} (A : Type ℓ) (SqFillA : SqFill A) (B : A → Type ℓ') (SqFillB : (x : A) → SqFill (B x)) where
+    SqFillSigma : SqFill (Σ A (λ a → B a))
+    SqFillSigma {lu} = SqFillΣFrom A B {lu .fst} {lu .snd} SqFillA SqFillB
