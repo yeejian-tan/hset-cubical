@@ -9,27 +9,29 @@ open import SqFillWGeneral using (SqFillΣW)
 open import SqFillSigma using (SqFillΣFrom; SqFillSigma)
 open import SqFillCoproduct using (SqFillCoproduct) renaming (_+_ to _⊎_)
 
--- The *edge rules*.  IU.agda builds sqFillIU from the encode-decode
--- method: encodeIU and decodeEncodeIU are J, which computes only on refl.  So on
--- an edge that is a line of a head, e.g.  λ j → Π' (A j) (B j),  the arguments
--- handed to the recursive call are the filler of  refl ∙ (A , B),  not (A , B),
--- and the walls of the outer hcomp are not constant (obstruction (c) in the
--- experiment files).
+-- The *edge rules*.  IU.agda builds sqFillIU from the encode-decode method,
+-- with encodeIU and decodeEncodeIU defined by J, which computes only on refl.
+-- So on an edge that is a line of a head, e.g.  λ j → Π' (A j) (B j),  the
+-- arguments handed to the recursive call are the filler of  refl ∙ (A , B),
+-- not (A , B), and the walls of the outer hcomp are not constant
+-- (obstruction (c) in the experiment files).
 --
--- Here the case split on the corners stays the same, but no J is used:
---   * encode reads the arguments off each point of the edge (argsΠ … (p j));
---     on  λ j → Π' (A j) (B j)  this is  λ j → (A j , B j)  judgmentally;
---   * decodeEncode is η for codes at each point (eta), with the head carried
---     along the edge by a transport in  sameHead x  (headAt);
---     on a line of the head it is refl, so the walls are constant;
---   * mismatched heads are refuted by the same transport (noConf).
--- On a neutral edge, headAt and so the walls are stuck, as the J's were.
+-- Here the case split on the corners is the same, but there is no J: each
+-- head C has its own pointwise  encodeC / decodeC / decodeEncodeC  (see "The
+-- edge rules" below), used directly in the sqFillIU clauses.  On a line of
+-- C the encoded edges are the lines of arguments and the walls are refl, so
+-- constant.  On a neutral edge they are stuck, as the J's were.
 --
 -- The tower is that of IU.agda: IU is a data type parametrised by the previous level.
 module IUEdge where
 
   Fam : Type₁
   Fam = Σ Type (λ A → A → Type)
+
+  -- subst, at every point of the path
+  subst-filler : ∀ {ℓa ℓb} {A : Type ℓa} {a a' : A} (B : A → Type ℓb) (p : a ≡ a') (b : B a)
+               → PathP (λ i → B (p i)) b (subst B p b)
+  subst-filler B p b = transport-filler (λ i → B (p i)) b
 
   module Step (IUElPrev : Fam)
               (sqFillIUPrev : SqFill (fst IUElPrev))
@@ -58,406 +60,456 @@ module IUEdge where
       El (A ⊎' B) = El A ⊎ El B
       El (PathP' A a0 a1) = PathP (λ i → El (A i)) a0 a1
 
-    Tel : Type
-    Tel = Σ IU (λ X → El X → IU)
-
-    -- the arguments of PathP'
+    -- codes for the Σ-type of the arguments of PathP'
     PathPArgs : Type
     PathPArgs = Σ (I → IU) (λ A → Σ (El (A i0)) (λ _ → El (A i1)))
 
+    -- the argument telescope of Π' and Σ'
+    Tel : Type
+    Tel = Σ IU (λ X → El X → IU)
+
     ----------------------------------------------------------------------
-    -- The edge rules: no encode-decode by J.  The arguments of an edge are
-    -- read off pointwise, and decodeEncode is η for codes, pointwise.
+    -- The edge rules: the encode-decode method, per head and pointwise,
+    -- without J.  For a head C:  isC z  says z has head C;  encodeC  reads
+    -- the arguments off a C-code (absurd on any other head: no fallback);
+    -- decodeC  is the constructor;  decodeEncodeC  is η for C-codes.  On an
+    -- edge, the witness  isC (l j)  is carried along from the corner by
+    -- subst-filler.  It is never inspected: on a line of C the encodes and
+    -- the walls reduce whatever it is; on a neutral edge they are stuck.
     ----------------------------------------------------------------------
 
-    -- same head: the only thing the edge rules need to know about the points of a path
-    sameHead : IU → IU → Type
-    sameHead IU' IU' = ⊤
-    sameHead (El' _) (El' _) = ⊤
-    sameHead ℕ' ℕ' = ⊤
-    sameHead (Π' _ _) (Π' _ _) = ⊤
-    sameHead (Σ' _ _) (Σ' _ _) = ⊤
-    sameHead ⊥' ⊥' = ⊤
-    sameHead (_ ⊎' _) (_ ⊎' _) = ⊤
-    sameHead (PathP' _ _ _) (PathP' _ _ _) = ⊤
-    sameHead _ _ = ⊥
+    isU : IU → Type
+    isU IU' = ⊤
+    isU _ = ⊥
 
-    -- the head of x, carried along a path out of x (a transport in sameHead x, not J)
-    headAt : ∀ {x y} → sameHead x x → (p : x ≡ y) (j : I) → sameHead x (p j)
-    headAt {x} s p j = transp (λ t → sameHead x (p (j ∧ t))) i0 s
+    decodeEncodeU : (z : IU) → isU z → IU' ≡ z
+    decodeEncodeU IU' _ = refl
+    decodeEncodeU (El' _) ()
+    decodeEncodeU ℕ' ()
+    decodeEncodeU (Π' _ _) ()
+    decodeEncodeU (Σ' _ _) ()
+    decodeEncodeU ⊥' ()
+    decodeEncodeU (_ ⊎' _) ()
+    decodeEncodeU (PathP' _ _ _) ()
 
-    -- different heads at the two ends of a path
-    noConf : ∀ {x y} → sameHead x x → x ≡ y → sameHead x y
-    noConf s p = headAt s p i1
+    isEl : IU → Type
+    isEl (El' _) = ⊤
+    isEl _ = ⊥
 
-    -- the arguments of z, read off with a given head; the default (the start
-    -- corner's arguments) off that head, where η below is absurd anyway
-    argEl : IUPrev → IU → IUPrev
-    argEl _ (El' A) = A
-    argEl a _ = a
+    encodeEl : (z : IU) → isEl z → IUPrev
+    encodeEl (El' A) _ = A
+    encodeEl IU' ()
+    encodeEl ℕ' ()
+    encodeEl (Π' _ _) ()
+    encodeEl (Σ' _ _) ()
+    encodeEl ⊥' ()
+    encodeEl (_ ⊎' _) ()
+    encodeEl (PathP' _ _ _) ()
 
-    argsΠ : Tel → IU → Tel
-    argsΠ _ (Π' A B) = A , B
-    argsΠ t _ = t
+    decodeEl : IUPrev → IU
+    decodeEl A = El' A
 
-    argsΣ : Tel → IU → Tel
-    argsΣ _ (Σ' A B) = A , B
-    argsΣ t _ = t
+    decodeEncodeEl : (z : IU) (h : isEl z) → decodeEl (encodeEl z h) ≡ z
+    decodeEncodeEl (El' _) _ = refl
+    decodeEncodeEl IU' ()
+    decodeEncodeEl ℕ' ()
+    decodeEncodeEl (Π' _ _) ()
+    decodeEncodeEl (Σ' _ _) ()
+    decodeEncodeEl ⊥' ()
+    decodeEncodeEl (_ ⊎' _) ()
+    decodeEncodeEl (PathP' _ _ _) ()
 
-    argsSum : Σ IU (λ _ → IU) → IU → Σ IU (λ _ → IU)
-    argsSum _ (A ⊎' B) = A , B
-    argsSum t _ = t
+    isℕ : IU → Type
+    isℕ ℕ' = ⊤
+    isℕ _ = ⊥
 
-    argsPathP : PathPArgs → IU → PathPArgs
-    argsPathP _ (PathP' A a0 a1) = A , (a0 , a1)
-    argsPathP t _ = t
+    decodeEncodeℕ : (z : IU) → isℕ z → ℕ' ≡ z
+    decodeEncodeℕ ℕ' _ = refl
+    decodeEncodeℕ IU' ()
+    decodeEncodeℕ (El' _) ()
+    decodeEncodeℕ (Π' _ _) ()
+    decodeEncodeℕ (Σ' _ _) ()
+    decodeEncodeℕ ⊥' ()
+    decodeEncodeℕ (_ ⊎' _) ()
+    decodeEncodeℕ (PathP' _ _ _) ()
 
-    -- z rebuilt with the head of x from the arguments read off z
-    rebuild : IU → IU → IU
-    rebuild IU' _ = IU'
-    rebuild (El' A) z = El' (argEl A z)
-    rebuild ℕ' _ = ℕ'
-    rebuild (Π' A B) z = Π' (argsΠ (A , B) z .fst) (argsΠ (A , B) z .snd)
-    rebuild (Σ' A B) z = Σ' (argsΣ (A , B) z .fst) (argsΣ (A , B) z .snd)
-    rebuild ⊥' _ = ⊥'
-    rebuild (A ⊎' B) z = argsSum (A , B) z .fst ⊎' argsSum (A , B) z .snd
-    rebuild (PathP' A a0 a1) z = PathP' (argsPathP (A , (a0 , a1)) z .fst)
-                                        (argsPathP (A , (a0 , a1)) z .snd .fst)
-                                        (argsPathP (A , (a0 , a1)) z .snd .snd)
+    isΠ : IU → Type
+    isΠ (Π' _ _) = ⊤
+    isΠ _ = ⊥
 
-    -- η for codes: on the head of x, rebuilding is the identity
-    eta : (x z : IU) → sameHead x z → rebuild x z ≡ z
-    eta IU' IU' _ = refl
-    eta (El' _) (El' _) _ = refl
-    eta ℕ' ℕ' _ = refl
-    eta (Π' _ _) (Π' _ _) _ = refl
-    eta (Σ' _ _) (Σ' _ _) _ = refl
-    eta ⊥' ⊥' _ = refl
-    eta (_ ⊎' _) (_ ⊎' _) _ = refl
-    eta (PathP' _ _ _) (PathP' _ _ _) _ = refl
-    eta IU' (El' _) ()
-    eta IU' ℕ' ()
-    eta IU' (Π' _ _) ()
-    eta IU' (Σ' _ _) ()
-    eta IU' ⊥' ()
-    eta IU' (_ ⊎' _) ()
-    eta IU' (PathP' _ _ _) ()
-    eta (El' _) IU' ()
-    eta (El' _) ℕ' ()
-    eta (El' _) (Π' _ _) ()
-    eta (El' _) (Σ' _ _) ()
-    eta (El' _) ⊥' ()
-    eta (El' _) (_ ⊎' _) ()
-    eta (El' _) (PathP' _ _ _) ()
-    eta ℕ' IU' ()
-    eta ℕ' (El' _) ()
-    eta ℕ' (Π' _ _) ()
-    eta ℕ' (Σ' _ _) ()
-    eta ℕ' ⊥' ()
-    eta ℕ' (_ ⊎' _) ()
-    eta ℕ' (PathP' _ _ _) ()
-    eta (Π' _ _) IU' ()
-    eta (Π' _ _) (El' _) ()
-    eta (Π' _ _) ℕ' ()
-    eta (Π' _ _) (Σ' _ _) ()
-    eta (Π' _ _) ⊥' ()
-    eta (Π' _ _) (_ ⊎' _) ()
-    eta (Π' _ _) (PathP' _ _ _) ()
-    eta (Σ' _ _) IU' ()
-    eta (Σ' _ _) (El' _) ()
-    eta (Σ' _ _) ℕ' ()
-    eta (Σ' _ _) (Π' _ _) ()
-    eta (Σ' _ _) ⊥' ()
-    eta (Σ' _ _) (_ ⊎' _) ()
-    eta (Σ' _ _) (PathP' _ _ _) ()
-    eta ⊥' IU' ()
-    eta ⊥' (El' _) ()
-    eta ⊥' ℕ' ()
-    eta ⊥' (Π' _ _) ()
-    eta ⊥' (Σ' _ _) ()
-    eta ⊥' (_ ⊎' _) ()
-    eta ⊥' (PathP' _ _ _) ()
-    eta (_ ⊎' _) IU' ()
-    eta (_ ⊎' _) (El' _) ()
-    eta (_ ⊎' _) ℕ' ()
-    eta (_ ⊎' _) (Π' _ _) ()
-    eta (_ ⊎' _) (Σ' _ _) ()
-    eta (_ ⊎' _) ⊥' ()
-    eta (_ ⊎' _) (PathP' _ _ _) ()
-    eta (PathP' _ _ _) IU' ()
-    eta (PathP' _ _ _) (El' _) ()
-    eta (PathP' _ _ _) ℕ' ()
-    eta (PathP' _ _ _) (Π' _ _) ()
-    eta (PathP' _ _ _) (Σ' _ _) ()
-    eta (PathP' _ _ _) ⊥' ()
-    eta (PathP' _ _ _) (_ ⊎' _) ()
+    encodeΠ : (z : IU) → isΠ z → Tel
+    encodeΠ (Π' A B) _ = A , B
+    encodeΠ IU' ()
+    encodeΠ (El' _) ()
+    encodeΠ ℕ' ()
+    encodeΠ (Σ' _ _) ()
+    encodeΠ ⊥' ()
+    encodeΠ (_ ⊎' _) ()
+    encodeΠ (PathP' _ _ _) ()
 
-    -- encode: the arguments of an edge, pointwise
-    encEl : ∀ {A A'} → El' A ≡ El' A' → A ≡ A'
-    encEl {A} p j = argEl A (p j)
+    decodeΠ : Tel → IU
+    decodeΠ t = Π' (t .fst) (t .snd)
 
-    encΠ : ∀ {A B A' B'} → Π' A B ≡ Π' A' B' → _≡_ {A = Tel} (A , B) (A' , B')
-    encΠ {A} {B} p j = argsΠ (A , B) (p j)
+    decodeEncodeΠ : (z : IU) (h : isΠ z) → decodeΠ (encodeΠ z h) ≡ z
+    decodeEncodeΠ (Π' _ _) _ = refl
+    decodeEncodeΠ IU' ()
+    decodeEncodeΠ (El' _) ()
+    decodeEncodeΠ ℕ' ()
+    decodeEncodeΠ (Σ' _ _) ()
+    decodeEncodeΠ ⊥' ()
+    decodeEncodeΠ (_ ⊎' _) ()
+    decodeEncodeΠ (PathP' _ _ _) ()
 
-    encΣ : ∀ {A B A' B'} → Σ' A B ≡ Σ' A' B' → _≡_ {A = Tel} (A , B) (A' , B')
-    encΣ {A} {B} p j = argsΣ (A , B) (p j)
+    isΣ : IU → Type
+    isΣ (Σ' _ _) = ⊤
+    isΣ _ = ⊥
 
-    encSum : ∀ {A B A' B'} → A ⊎' B ≡ A' ⊎' B' → Σ (A ≡ A') (λ _ → B ≡ B')
-    encSum {A} {B} p = (λ j → argsSum (A , B) (p j) .fst) , (λ j → argsSum (A , B) (p j) .snd)
+    encodeΣ : (z : IU) → isΣ z → Tel
+    encodeΣ (Σ' A B) _ = A , B
+    encodeΣ IU' ()
+    encodeΣ (El' _) ()
+    encodeΣ ℕ' ()
+    encodeΣ (Π' _ _) ()
+    encodeΣ ⊥' ()
+    encodeΣ (_ ⊎' _) ()
+    encodeΣ (PathP' _ _ _) ()
 
-    encPathP : ∀ {A a0 a1 A' a0' a1'} → PathP' A a0 a1 ≡ PathP' A' a0' a1'
-             → _≡_ {A = PathPArgs} (A , (a0 , a1)) (A' , (a0' , a1'))
-    encPathP {A} {a0} {a1} p j = argsPathP (A , (a0 , a1)) (p j)
+    decodeΣ : Tel → IU
+    decodeΣ t = Σ' (t .fst) (t .snd)
 
-    -- decodeEncode: the wall from the rebuilt edge (k = i0) to the edge (k = i1),
-    -- η at each point.  On an edge that is a line of the head, it is constant.
-    wall : ∀ {x y} → sameHead x x → (p : x ≡ y) → I → I → IU
-    wall {x} s p k j = eta x (p j) (headAt s p j) k
+    decodeEncodeΣ : (z : IU) (h : isΣ z) → decodeΣ (encodeΣ z h) ≡ z
+    decodeEncodeΣ (Σ' _ _) _ = refl
+    decodeEncodeΣ IU' ()
+    decodeEncodeΣ (El' _) ()
+    decodeEncodeΣ ℕ' ()
+    decodeEncodeΣ (Π' _ _) ()
+    decodeEncodeΣ ⊥' ()
+    decodeEncodeΣ (_ ⊎' _) ()
+    decodeEncodeΣ (PathP' _ _ _) ()
+
+    is⊥ : IU → Type
+    is⊥ ⊥' = ⊤
+    is⊥ _ = ⊥
+
+    decodeEncode⊥ : (z : IU) → is⊥ z → ⊥' ≡ z
+    decodeEncode⊥ ⊥' _ = refl
+    decodeEncode⊥ IU' ()
+    decodeEncode⊥ (El' _) ()
+    decodeEncode⊥ ℕ' ()
+    decodeEncode⊥ (Π' _ _) ()
+    decodeEncode⊥ (Σ' _ _) ()
+    decodeEncode⊥ (_ ⊎' _) ()
+    decodeEncode⊥ (PathP' _ _ _) ()
+
+    is⊎ : IU → Type
+    is⊎ (_ ⊎' _) = ⊤
+    is⊎ _ = ⊥
+
+    encode⊎ : (z : IU) → is⊎ z → Σ IU (λ _ → IU)
+    encode⊎ (A ⊎' B) _ = A , B
+    encode⊎ IU' ()
+    encode⊎ (El' _) ()
+    encode⊎ ℕ' ()
+    encode⊎ (Π' _ _) ()
+    encode⊎ (Σ' _ _) ()
+    encode⊎ ⊥' ()
+    encode⊎ (PathP' _ _ _) ()
+
+    decode⊎ : Σ IU (λ _ → IU) → IU
+    decode⊎ t = t .fst ⊎' t .snd
+
+    decodeEncode⊎ : (z : IU) (h : is⊎ z) → decode⊎ (encode⊎ z h) ≡ z
+    decodeEncode⊎ (_ ⊎' _) _ = refl
+    decodeEncode⊎ IU' ()
+    decodeEncode⊎ (El' _) ()
+    decodeEncode⊎ ℕ' ()
+    decodeEncode⊎ (Π' _ _) ()
+    decodeEncode⊎ (Σ' _ _) ()
+    decodeEncode⊎ ⊥' ()
+    decodeEncode⊎ (PathP' _ _ _) ()
+
+    isPathP : IU → Type
+    isPathP (PathP' _ _ _) = ⊤
+    isPathP _ = ⊥
+
+    encodePathP : (z : IU) → isPathP z → PathPArgs
+    encodePathP (PathP' A a0 a1) _ = A , (a0 , a1)
+    encodePathP IU' ()
+    encodePathP (El' _) ()
+    encodePathP ℕ' ()
+    encodePathP (Π' _ _) ()
+    encodePathP (Σ' _ _) ()
+    encodePathP ⊥' ()
+    encodePathP (_ ⊎' _) ()
+
+    decodePathP : PathPArgs → IU
+    decodePathP t = PathP' (t .fst) (t .snd .fst) (t .snd .snd)
+
+    decodeEncodePathP : (z : IU) (h : isPathP z) → decodePathP (encodePathP z h) ≡ z
+    decodeEncodePathP (PathP' _ _ _) _ = refl
+    decodeEncodePathP IU' ()
+    decodeEncodePathP (El' _) ()
+    decodeEncodePathP ℕ' ()
+    decodeEncodePathP (Π' _ _) ()
+    decodeEncodePathP (Σ' _ _) ()
+    decodeEncodePathP ⊥' ()
+    decodeEncodePathP (_ ⊎' _) ()
 
     sqFillIU : SqFill IU             -- this shows the universe itself has sqfill
     sqFillIUEl : ∀ x → SqFill (El x) -- this shows every type has sqfill.
 
     sqFillIU {IU'} {IU'} l {IU'} {IU'} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
+      = hcomp (λ where k (i = i0) → decodeEncodeU (l j) (subst-filler isU l tt j) k
+                       k (i = i1) → decodeEncodeU (r j) (subst-filler isU r tt j) k
+                       k (j = i0) → decodeEncodeU (u i) (subst-filler isU u tt i) k
+                       k (j = i1) → decodeEncodeU (d i) (subst-filler isU d tt i) k)
               IU'
 
     sqFillIU {El' lu} {El' ld} l {El' ru} {El' rd} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
-              (El' (sqFillIUEl IU' (encEl l) (encEl r) (encEl u) (encEl d) i j))
+      = hcomp (λ where k (i = i0) → decodeEncodeEl (l j) (subst-filler isEl l tt j) k
+                       k (i = i1) → decodeEncodeEl (r j) (subst-filler isEl r tt j) k
+                       k (j = i0) → decodeEncodeEl (u i) (subst-filler isEl u tt i) k
+                       k (j = i1) → decodeEncodeEl (d i) (subst-filler isEl d tt i) k)
+              (decodeEl (sqFillIUEl IU'
+                 (λ j → encodeEl (l j) (subst-filler isEl l tt j)) (λ j → encodeEl (r j) (subst-filler isEl r tt j))
+                 (λ i → encodeEl (u i) (subst-filler isEl u tt i)) (λ i → encodeEl (d i) (subst-filler isEl d tt i)) i j))
 
     sqFillIU {ℕ'} {ℕ'} l {ℕ'} {ℕ'} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
+      = hcomp (λ where k (i = i0) → decodeEncodeℕ (l j) (subst-filler isℕ l tt j) k
+                       k (i = i1) → decodeEncodeℕ (r j) (subst-filler isℕ r tt j) k
+                       k (j = i0) → decodeEncodeℕ (u i) (subst-filler isℕ u tt i) k
+                       k (j = i1) → decodeEncodeℕ (d i) (subst-filler isℕ d tt i) k)
               ℕ'
 
     -- the recursive calls are on the corner lu and on lub x: structurally smaller
     sqFillIU {Π' lu lub} {Π' ld ldb} l {Π' ru rub} {Π' rd rdb} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
-              (Π' (sq .fst) (sq .snd))
-      where sq = SqFillΣW IU El IU (sqFillIU {lu}) (λ x → sqFillIU {lub x})
-                   (encΠ l) (encΠ r) (encΠ u) (encΠ d) i j
+      = hcomp (λ where k (i = i0) → decodeEncodeΠ (l j) (subst-filler isΠ l tt j) k
+                       k (i = i1) → decodeEncodeΠ (r j) (subst-filler isΠ r tt j) k
+                       k (j = i0) → decodeEncodeΠ (u i) (subst-filler isΠ u tt i) k
+                       k (j = i1) → decodeEncodeΠ (d i) (subst-filler isΠ d tt i) k)
+              (decodeΠ sq)
+      where sq = SqFillΣW IU El IU {lu} {lub} (sqFillIU {lu}) (λ x → sqFillIU {lub x})
+                   (λ j → encodeΠ (l j) (subst-filler isΠ l tt j)) (λ j → encodeΠ (r j) (subst-filler isΠ r tt j))
+                   (λ i → encodeΠ (u i) (subst-filler isΠ u tt i)) (λ i → encodeΠ (d i) (subst-filler isΠ d tt i)) i j
 
     -- the recursive calls are on the corner lu and on lub x: structurally smaller
     sqFillIU {Σ' lu lub} {Σ' ld ldb} l {Σ' ru rub} {Σ' rd rdb} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
-              (Σ' (sq .fst) (sq .snd))
-      where sq = SqFillΣW IU El IU (sqFillIU {lu}) (λ x → sqFillIU {lub x})
-                   (encΣ l) (encΣ r) (encΣ u) (encΣ d) i j
+      = hcomp (λ where k (i = i0) → decodeEncodeΣ (l j) (subst-filler isΣ l tt j) k
+                       k (i = i1) → decodeEncodeΣ (r j) (subst-filler isΣ r tt j) k
+                       k (j = i0) → decodeEncodeΣ (u i) (subst-filler isΣ u tt i) k
+                       k (j = i1) → decodeEncodeΣ (d i) (subst-filler isΣ d tt i) k)
+              (decodeΣ sq)
+      where sq = SqFillΣW IU El IU {lu} {lub} (sqFillIU {lu}) (λ x → sqFillIU {lub x})
+                   (λ j → encodeΣ (l j) (subst-filler isΣ l tt j)) (λ j → encodeΣ (r j) (subst-filler isΣ r tt j))
+                   (λ i → encodeΣ (u i) (subst-filler isΣ u tt i)) (λ i → encodeΣ (d i) (subst-filler isΣ d tt i)) i j
 
     sqFillIU {⊥'} {⊥'} l {⊥'} {⊥'} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
+      = hcomp (λ where k (i = i0) → decodeEncode⊥ (l j) (subst-filler is⊥ l tt j) k
+                       k (i = i1) → decodeEncode⊥ (r j) (subst-filler is⊥ r tt j) k
+                       k (j = i0) → decodeEncode⊥ (u i) (subst-filler is⊥ u tt i) k
+                       k (j = i1) → decodeEncode⊥ (d i) (subst-filler is⊥ d tt i) k)
               ⊥'
 
+    -- componentwise, recursive calls on the corners lA and lB
     sqFillIU {lA ⊎' lB} {ldA ⊎' ldB} l {ruA ⊎' ruB} {rdA ⊎' rdB} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
-              (sqFillIU {lA} (encSum l .fst) (encSum r .fst) (encSum u .fst) (encSum d .fst) i j
-               ⊎' sqFillIU {lB} (encSum l .snd) (encSum r .snd) (encSum u .snd) (encSum d .snd) i j)
+      = hcomp (λ where k (i = i0) → decodeEncode⊎ (l j) (subst-filler is⊎ l tt j) k
+                       k (i = i1) → decodeEncode⊎ (r j) (subst-filler is⊎ r tt j) k
+                       k (j = i0) → decodeEncode⊎ (u i) (subst-filler is⊎ u tt i) k
+                       k (j = i1) → decodeEncode⊎ (d i) (subst-filler is⊎ d tt i) k)
+              (sqFillIU {lA}
+                 (λ j → encode⊎ (l j) (subst-filler is⊎ l tt j) .fst) (λ j → encode⊎ (r j) (subst-filler is⊎ r tt j) .fst)
+                 (λ i → encode⊎ (u i) (subst-filler is⊎ u tt i) .fst) (λ i → encode⊎ (d i) (subst-filler is⊎ d tt i) .fst) i j
+               ⊎' sqFillIU {lB}
+                 (λ j → encode⊎ (l j) (subst-filler is⊎ l tt j) .snd) (λ j → encode⊎ (r j) (subst-filler is⊎ r tt j) .snd)
+                 (λ i → encode⊎ (u i) (subst-filler is⊎ u tt i) .snd) (λ i → encode⊎ (d i) (subst-filler is⊎ d tt i) .snd) i j)
 
+    -- the recursive call is on the corner luA k (see IU.agda)
     sqFillIU {PathP' luA lua0 lua1} {PathP' ldA lda0 lda1} l {PathP' ruA rua0 rua1} {PathP' rdA rda0 rda1} r u d i j
-      = hcomp (λ where k (i = i0) → wall tt l k j
-                       k (i = i1) → wall tt r k j
-                       k (j = i0) → wall tt u k i
-                       k (j = i1) → wall tt d k i)
-              (PathP' (sq .fst) (sq .snd .fst) (sq .snd .snd))
+      = hcomp (λ where k (i = i0) → decodeEncodePathP (l j) (subst-filler isPathP l tt j) k
+                       k (i = i1) → decodeEncodePathP (r j) (subst-filler isPathP r tt j) k
+                       k (j = i0) → decodeEncodePathP (u i) (subst-filler isPathP u tt i) k
+                       k (j = i1) → decodeEncodePathP (d i) (subst-filler isPathP d tt i) k)
+              (decodePathP sq)
       where
         sqFillLine : SqFillFrom luA
         sqFillLine l' r' u' d' i j k = sqFillIU {luA k} (λ j → l' j k) (λ j → r' j k) (λ i → u' i k) (λ i → d' i k) i j
 
-        sq = SqFillΣFrom (I → IU) (λ A → Σ (El (A i0)) (λ _ → El (A i1))) sqFillLine
+        sq = SqFillΣFrom (I → IU) (λ A → Σ (El (A i0)) (λ _ → El (A i1))) {luA} {lua0 , lua1} sqFillLine
                (λ A → SqFillSigma (El (A i0)) (sqFillIUEl (A i0)) (λ _ → El (A i1)) (λ _ → sqFillIUEl (A i1)))
-               (encPathP l) (encPathP r) (encPathP u) (encPathP d) i j
+               (λ j → encodePathP (l j) (subst-filler isPathP l tt j)) (λ j → encodePathP (r j) (subst-filler isPathP r tt j))
+               (λ i → encodePathP (u i) (subst-filler isPathP u tt i)) (λ i → encodePathP (d i) (subst-filler isPathP d tt i)) i j
 
-    -- mismatched heads on an edge: noConf gives ⊥
-    sqFillIU {IU'} {(El' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {IU'} {ℕ'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {IU'} {(Π' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {IU'} {(Σ' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {IU'} {⊥'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {IU'} {(_ ⊎' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {IU'} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(El' _)} {IU'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(El' _)} {ℕ'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(El' _)} {(Π' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(El' _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(El' _)} {⊥'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(El' _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(El' _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {ℕ'} {IU'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {ℕ'} {(El' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {ℕ'} {(Π' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {ℕ'} {(Σ' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {ℕ'} {⊥'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {ℕ'} {(_ ⊎' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {ℕ'} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Π' _ _)} {IU'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Π' _ _)} {(El' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Π' _ _)} {ℕ'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Π' _ _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Π' _ _)} {⊥'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Π' _ _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Π' _ _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Σ' _ _)} {IU'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Σ' _ _)} {(El' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Σ' _ _)} {ℕ'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Σ' _ _)} {(Π' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Σ' _ _)} {⊥'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Σ' _ _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(Σ' _ _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {⊥'} {IU'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {⊥'} {(El' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {⊥'} {ℕ'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {⊥'} {(Π' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {⊥'} {(Σ' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {⊥'} {(_ ⊎' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {⊥'} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(_ ⊎' _)} {IU'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(_ ⊎' _)} {(El' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(_ ⊎' _)} {ℕ'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(_ ⊎' _)} {(Π' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(_ ⊎' _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(_ ⊎' _)} {⊥'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(_ ⊎' _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(PathP' _ _ _)} {IU'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(PathP' _ _ _)} {(El' _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(PathP' _ _ _)} {ℕ'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(PathP' _ _ _)} {(Π' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(PathP' _ _ _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(PathP' _ _ _)} {⊥'} l _ _ _ = ⊥-elim (noConf tt l)
-    sqFillIU {(PathP' _ _ _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (noConf tt l)
+    -- mismatched heads on an edge: subst gives ⊥
+    sqFillIU {IU'} {(El' _)} l _ _ _ = ⊥-elim (subst isU l tt)
+    sqFillIU {IU'} {ℕ'} l _ _ _ = ⊥-elim (subst isU l tt)
+    sqFillIU {IU'} {(Π' _ _)} l _ _ _ = ⊥-elim (subst isU l tt)
+    sqFillIU {IU'} {(Σ' _ _)} l _ _ _ = ⊥-elim (subst isU l tt)
+    sqFillIU {IU'} {⊥'} l _ _ _ = ⊥-elim (subst isU l tt)
+    sqFillIU {IU'} {(_ ⊎' _)} l _ _ _ = ⊥-elim (subst isU l tt)
+    sqFillIU {IU'} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (subst isU l tt)
+    sqFillIU {(El' _)} {IU'} l _ _ _ = ⊥-elim (subst isEl l tt)
+    sqFillIU {(El' _)} {ℕ'} l _ _ _ = ⊥-elim (subst isEl l tt)
+    sqFillIU {(El' _)} {(Π' _ _)} l _ _ _ = ⊥-elim (subst isEl l tt)
+    sqFillIU {(El' _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (subst isEl l tt)
+    sqFillIU {(El' _)} {⊥'} l _ _ _ = ⊥-elim (subst isEl l tt)
+    sqFillIU {(El' _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (subst isEl l tt)
+    sqFillIU {(El' _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (subst isEl l tt)
+    sqFillIU {ℕ'} {IU'} l _ _ _ = ⊥-elim (subst isℕ l tt)
+    sqFillIU {ℕ'} {(El' _)} l _ _ _ = ⊥-elim (subst isℕ l tt)
+    sqFillIU {ℕ'} {(Π' _ _)} l _ _ _ = ⊥-elim (subst isℕ l tt)
+    sqFillIU {ℕ'} {(Σ' _ _)} l _ _ _ = ⊥-elim (subst isℕ l tt)
+    sqFillIU {ℕ'} {⊥'} l _ _ _ = ⊥-elim (subst isℕ l tt)
+    sqFillIU {ℕ'} {(_ ⊎' _)} l _ _ _ = ⊥-elim (subst isℕ l tt)
+    sqFillIU {ℕ'} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (subst isℕ l tt)
+    sqFillIU {(Π' _ _)} {IU'} l _ _ _ = ⊥-elim (subst isΠ l tt)
+    sqFillIU {(Π' _ _)} {(El' _)} l _ _ _ = ⊥-elim (subst isΠ l tt)
+    sqFillIU {(Π' _ _)} {ℕ'} l _ _ _ = ⊥-elim (subst isΠ l tt)
+    sqFillIU {(Π' _ _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (subst isΠ l tt)
+    sqFillIU {(Π' _ _)} {⊥'} l _ _ _ = ⊥-elim (subst isΠ l tt)
+    sqFillIU {(Π' _ _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (subst isΠ l tt)
+    sqFillIU {(Π' _ _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (subst isΠ l tt)
+    sqFillIU {(Σ' _ _)} {IU'} l _ _ _ = ⊥-elim (subst isΣ l tt)
+    sqFillIU {(Σ' _ _)} {(El' _)} l _ _ _ = ⊥-elim (subst isΣ l tt)
+    sqFillIU {(Σ' _ _)} {ℕ'} l _ _ _ = ⊥-elim (subst isΣ l tt)
+    sqFillIU {(Σ' _ _)} {(Π' _ _)} l _ _ _ = ⊥-elim (subst isΣ l tt)
+    sqFillIU {(Σ' _ _)} {⊥'} l _ _ _ = ⊥-elim (subst isΣ l tt)
+    sqFillIU {(Σ' _ _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (subst isΣ l tt)
+    sqFillIU {(Σ' _ _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (subst isΣ l tt)
+    sqFillIU {⊥'} {IU'} l _ _ _ = ⊥-elim (subst is⊥ l tt)
+    sqFillIU {⊥'} {(El' _)} l _ _ _ = ⊥-elim (subst is⊥ l tt)
+    sqFillIU {⊥'} {ℕ'} l _ _ _ = ⊥-elim (subst is⊥ l tt)
+    sqFillIU {⊥'} {(Π' _ _)} l _ _ _ = ⊥-elim (subst is⊥ l tt)
+    sqFillIU {⊥'} {(Σ' _ _)} l _ _ _ = ⊥-elim (subst is⊥ l tt)
+    sqFillIU {⊥'} {(_ ⊎' _)} l _ _ _ = ⊥-elim (subst is⊥ l tt)
+    sqFillIU {⊥'} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (subst is⊥ l tt)
+    sqFillIU {(_ ⊎' _)} {IU'} l _ _ _ = ⊥-elim (subst is⊎ l tt)
+    sqFillIU {(_ ⊎' _)} {(El' _)} l _ _ _ = ⊥-elim (subst is⊎ l tt)
+    sqFillIU {(_ ⊎' _)} {ℕ'} l _ _ _ = ⊥-elim (subst is⊎ l tt)
+    sqFillIU {(_ ⊎' _)} {(Π' _ _)} l _ _ _ = ⊥-elim (subst is⊎ l tt)
+    sqFillIU {(_ ⊎' _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (subst is⊎ l tt)
+    sqFillIU {(_ ⊎' _)} {⊥'} l _ _ _ = ⊥-elim (subst is⊎ l tt)
+    sqFillIU {(_ ⊎' _)} {(PathP' _ _ _)} l _ _ _ = ⊥-elim (subst is⊎ l tt)
+    sqFillIU {(PathP' _ _ _)} {IU'} l _ _ _ = ⊥-elim (subst isPathP l tt)
+    sqFillIU {(PathP' _ _ _)} {(El' _)} l _ _ _ = ⊥-elim (subst isPathP l tt)
+    sqFillIU {(PathP' _ _ _)} {ℕ'} l _ _ _ = ⊥-elim (subst isPathP l tt)
+    sqFillIU {(PathP' _ _ _)} {(Π' _ _)} l _ _ _ = ⊥-elim (subst isPathP l tt)
+    sqFillIU {(PathP' _ _ _)} {(Σ' _ _)} l _ _ _ = ⊥-elim (subst isPathP l tt)
+    sqFillIU {(PathP' _ _ _)} {⊥'} l _ _ _ = ⊥-elim (subst isPathP l tt)
+    sqFillIU {(PathP' _ _ _)} {(_ ⊎' _)} l _ _ _ = ⊥-elim (subst isPathP l tt)
 
-    sqFillIU _ {IU'} {(El' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {IU'} {ℕ'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {IU'} {(Π' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {IU'} {(Σ' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {IU'} {⊥'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {IU'} {(_ ⊎' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {IU'} {(PathP' _ _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(El' _)} {IU'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(El' _)} {ℕ'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(El' _)} {(Π' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(El' _)} {(Σ' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(El' _)} {⊥'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(El' _)} {(_ ⊎' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(El' _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {ℕ'} {IU'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {ℕ'} {(El' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {ℕ'} {(Π' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {ℕ'} {(Σ' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {ℕ'} {⊥'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {ℕ'} {(_ ⊎' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {ℕ'} {(PathP' _ _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Π' _ _)} {IU'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Π' _ _)} {(El' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Π' _ _)} {ℕ'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Π' _ _)} {(Σ' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Π' _ _)} {⊥'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Π' _ _)} {(_ ⊎' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Π' _ _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Σ' _ _)} {IU'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Σ' _ _)} {(El' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Σ' _ _)} {ℕ'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Σ' _ _)} {(Π' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Σ' _ _)} {⊥'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Σ' _ _)} {(_ ⊎' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(Σ' _ _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {⊥'} {IU'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {⊥'} {(El' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {⊥'} {ℕ'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {⊥'} {(Π' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {⊥'} {(Σ' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {⊥'} {(_ ⊎' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {⊥'} {(PathP' _ _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(_ ⊎' _)} {IU'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(_ ⊎' _)} {(El' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(_ ⊎' _)} {ℕ'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(_ ⊎' _)} {(Π' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(_ ⊎' _)} {(Σ' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(_ ⊎' _)} {⊥'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(_ ⊎' _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(PathP' _ _ _)} {IU'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(PathP' _ _ _)} {(El' _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(PathP' _ _ _)} {ℕ'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(PathP' _ _ _)} {(Π' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(PathP' _ _ _)} {(Σ' _ _)} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(PathP' _ _ _)} {⊥'} r _ _ = ⊥-elim (noConf tt r)
-    sqFillIU _ {(PathP' _ _ _)} {(_ ⊎' _)} r _ _ = ⊥-elim (noConf tt r)
+    sqFillIU _ {IU'} {(El' _)} r _ _ = ⊥-elim (subst isU r tt)
+    sqFillIU _ {IU'} {ℕ'} r _ _ = ⊥-elim (subst isU r tt)
+    sqFillIU _ {IU'} {(Π' _ _)} r _ _ = ⊥-elim (subst isU r tt)
+    sqFillIU _ {IU'} {(Σ' _ _)} r _ _ = ⊥-elim (subst isU r tt)
+    sqFillIU _ {IU'} {⊥'} r _ _ = ⊥-elim (subst isU r tt)
+    sqFillIU _ {IU'} {(_ ⊎' _)} r _ _ = ⊥-elim (subst isU r tt)
+    sqFillIU _ {IU'} {(PathP' _ _ _)} r _ _ = ⊥-elim (subst isU r tt)
+    sqFillIU _ {(El' _)} {IU'} r _ _ = ⊥-elim (subst isEl r tt)
+    sqFillIU _ {(El' _)} {ℕ'} r _ _ = ⊥-elim (subst isEl r tt)
+    sqFillIU _ {(El' _)} {(Π' _ _)} r _ _ = ⊥-elim (subst isEl r tt)
+    sqFillIU _ {(El' _)} {(Σ' _ _)} r _ _ = ⊥-elim (subst isEl r tt)
+    sqFillIU _ {(El' _)} {⊥'} r _ _ = ⊥-elim (subst isEl r tt)
+    sqFillIU _ {(El' _)} {(_ ⊎' _)} r _ _ = ⊥-elim (subst isEl r tt)
+    sqFillIU _ {(El' _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (subst isEl r tt)
+    sqFillIU _ {ℕ'} {IU'} r _ _ = ⊥-elim (subst isℕ r tt)
+    sqFillIU _ {ℕ'} {(El' _)} r _ _ = ⊥-elim (subst isℕ r tt)
+    sqFillIU _ {ℕ'} {(Π' _ _)} r _ _ = ⊥-elim (subst isℕ r tt)
+    sqFillIU _ {ℕ'} {(Σ' _ _)} r _ _ = ⊥-elim (subst isℕ r tt)
+    sqFillIU _ {ℕ'} {⊥'} r _ _ = ⊥-elim (subst isℕ r tt)
+    sqFillIU _ {ℕ'} {(_ ⊎' _)} r _ _ = ⊥-elim (subst isℕ r tt)
+    sqFillIU _ {ℕ'} {(PathP' _ _ _)} r _ _ = ⊥-elim (subst isℕ r tt)
+    sqFillIU _ {(Π' _ _)} {IU'} r _ _ = ⊥-elim (subst isΠ r tt)
+    sqFillIU _ {(Π' _ _)} {(El' _)} r _ _ = ⊥-elim (subst isΠ r tt)
+    sqFillIU _ {(Π' _ _)} {ℕ'} r _ _ = ⊥-elim (subst isΠ r tt)
+    sqFillIU _ {(Π' _ _)} {(Σ' _ _)} r _ _ = ⊥-elim (subst isΠ r tt)
+    sqFillIU _ {(Π' _ _)} {⊥'} r _ _ = ⊥-elim (subst isΠ r tt)
+    sqFillIU _ {(Π' _ _)} {(_ ⊎' _)} r _ _ = ⊥-elim (subst isΠ r tt)
+    sqFillIU _ {(Π' _ _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (subst isΠ r tt)
+    sqFillIU _ {(Σ' _ _)} {IU'} r _ _ = ⊥-elim (subst isΣ r tt)
+    sqFillIU _ {(Σ' _ _)} {(El' _)} r _ _ = ⊥-elim (subst isΣ r tt)
+    sqFillIU _ {(Σ' _ _)} {ℕ'} r _ _ = ⊥-elim (subst isΣ r tt)
+    sqFillIU _ {(Σ' _ _)} {(Π' _ _)} r _ _ = ⊥-elim (subst isΣ r tt)
+    sqFillIU _ {(Σ' _ _)} {⊥'} r _ _ = ⊥-elim (subst isΣ r tt)
+    sqFillIU _ {(Σ' _ _)} {(_ ⊎' _)} r _ _ = ⊥-elim (subst isΣ r tt)
+    sqFillIU _ {(Σ' _ _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (subst isΣ r tt)
+    sqFillIU _ {⊥'} {IU'} r _ _ = ⊥-elim (subst is⊥ r tt)
+    sqFillIU _ {⊥'} {(El' _)} r _ _ = ⊥-elim (subst is⊥ r tt)
+    sqFillIU _ {⊥'} {ℕ'} r _ _ = ⊥-elim (subst is⊥ r tt)
+    sqFillIU _ {⊥'} {(Π' _ _)} r _ _ = ⊥-elim (subst is⊥ r tt)
+    sqFillIU _ {⊥'} {(Σ' _ _)} r _ _ = ⊥-elim (subst is⊥ r tt)
+    sqFillIU _ {⊥'} {(_ ⊎' _)} r _ _ = ⊥-elim (subst is⊥ r tt)
+    sqFillIU _ {⊥'} {(PathP' _ _ _)} r _ _ = ⊥-elim (subst is⊥ r tt)
+    sqFillIU _ {(_ ⊎' _)} {IU'} r _ _ = ⊥-elim (subst is⊎ r tt)
+    sqFillIU _ {(_ ⊎' _)} {(El' _)} r _ _ = ⊥-elim (subst is⊎ r tt)
+    sqFillIU _ {(_ ⊎' _)} {ℕ'} r _ _ = ⊥-elim (subst is⊎ r tt)
+    sqFillIU _ {(_ ⊎' _)} {(Π' _ _)} r _ _ = ⊥-elim (subst is⊎ r tt)
+    sqFillIU _ {(_ ⊎' _)} {(Σ' _ _)} r _ _ = ⊥-elim (subst is⊎ r tt)
+    sqFillIU _ {(_ ⊎' _)} {⊥'} r _ _ = ⊥-elim (subst is⊎ r tt)
+    sqFillIU _ {(_ ⊎' _)} {(PathP' _ _ _)} r _ _ = ⊥-elim (subst is⊎ r tt)
+    sqFillIU _ {(PathP' _ _ _)} {IU'} r _ _ = ⊥-elim (subst isPathP r tt)
+    sqFillIU _ {(PathP' _ _ _)} {(El' _)} r _ _ = ⊥-elim (subst isPathP r tt)
+    sqFillIU _ {(PathP' _ _ _)} {ℕ'} r _ _ = ⊥-elim (subst isPathP r tt)
+    sqFillIU _ {(PathP' _ _ _)} {(Π' _ _)} r _ _ = ⊥-elim (subst isPathP r tt)
+    sqFillIU _ {(PathP' _ _ _)} {(Σ' _ _)} r _ _ = ⊥-elim (subst isPathP r tt)
+    sqFillIU _ {(PathP' _ _ _)} {⊥'} r _ _ = ⊥-elim (subst isPathP r tt)
+    sqFillIU _ {(PathP' _ _ _)} {(_ ⊎' _)} r _ _ = ⊥-elim (subst isPathP r tt)
 
-    sqFillIU {IU'} _ {(El' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {IU'} _ {ℕ'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {IU'} _ {(Π' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {IU'} _ {(Σ' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {IU'} _ {⊥'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {IU'} _ {(_ ⊎' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {IU'} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(El' _)} _ {IU'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(El' _)} _ {ℕ'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(El' _)} _ {(Π' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(El' _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(El' _)} _ {⊥'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(El' _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(El' _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {ℕ'} _ {IU'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {ℕ'} _ {(El' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {ℕ'} _ {(Π' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {ℕ'} _ {(Σ' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {ℕ'} _ {⊥'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {ℕ'} _ {(_ ⊎' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {ℕ'} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Π' _ _)} _ {IU'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Π' _ _)} _ {(El' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Π' _ _)} _ {ℕ'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Π' _ _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Π' _ _)} _ {⊥'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Π' _ _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Π' _ _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Σ' _ _)} _ {IU'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Σ' _ _)} _ {(El' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Σ' _ _)} _ {ℕ'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Σ' _ _)} _ {(Π' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Σ' _ _)} _ {⊥'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Σ' _ _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(Σ' _ _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {⊥'} _ {IU'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {⊥'} _ {(El' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {⊥'} _ {ℕ'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {⊥'} _ {(Π' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {⊥'} _ {(Σ' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {⊥'} _ {(_ ⊎' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {⊥'} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(_ ⊎' _)} _ {IU'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(_ ⊎' _)} _ {(El' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(_ ⊎' _)} _ {ℕ'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(_ ⊎' _)} _ {(Π' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(_ ⊎' _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(_ ⊎' _)} _ {⊥'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(_ ⊎' _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(PathP' _ _ _)} _ {IU'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(PathP' _ _ _)} _ {(El' _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(PathP' _ _ _)} _ {ℕ'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(PathP' _ _ _)} _ {(Π' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(PathP' _ _ _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(PathP' _ _ _)} _ {⊥'} _ u _ = ⊥-elim (noConf tt u)
-    sqFillIU {(PathP' _ _ _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (noConf tt u)
+    sqFillIU {IU'} _ {(El' _)} _ u _ = ⊥-elim (subst isU u tt)
+    sqFillIU {IU'} _ {ℕ'} _ u _ = ⊥-elim (subst isU u tt)
+    sqFillIU {IU'} _ {(Π' _ _)} _ u _ = ⊥-elim (subst isU u tt)
+    sqFillIU {IU'} _ {(Σ' _ _)} _ u _ = ⊥-elim (subst isU u tt)
+    sqFillIU {IU'} _ {⊥'} _ u _ = ⊥-elim (subst isU u tt)
+    sqFillIU {IU'} _ {(_ ⊎' _)} _ u _ = ⊥-elim (subst isU u tt)
+    sqFillIU {IU'} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (subst isU u tt)
+    sqFillIU {(El' _)} _ {IU'} _ u _ = ⊥-elim (subst isEl u tt)
+    sqFillIU {(El' _)} _ {ℕ'} _ u _ = ⊥-elim (subst isEl u tt)
+    sqFillIU {(El' _)} _ {(Π' _ _)} _ u _ = ⊥-elim (subst isEl u tt)
+    sqFillIU {(El' _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (subst isEl u tt)
+    sqFillIU {(El' _)} _ {⊥'} _ u _ = ⊥-elim (subst isEl u tt)
+    sqFillIU {(El' _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (subst isEl u tt)
+    sqFillIU {(El' _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (subst isEl u tt)
+    sqFillIU {ℕ'} _ {IU'} _ u _ = ⊥-elim (subst isℕ u tt)
+    sqFillIU {ℕ'} _ {(El' _)} _ u _ = ⊥-elim (subst isℕ u tt)
+    sqFillIU {ℕ'} _ {(Π' _ _)} _ u _ = ⊥-elim (subst isℕ u tt)
+    sqFillIU {ℕ'} _ {(Σ' _ _)} _ u _ = ⊥-elim (subst isℕ u tt)
+    sqFillIU {ℕ'} _ {⊥'} _ u _ = ⊥-elim (subst isℕ u tt)
+    sqFillIU {ℕ'} _ {(_ ⊎' _)} _ u _ = ⊥-elim (subst isℕ u tt)
+    sqFillIU {ℕ'} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (subst isℕ u tt)
+    sqFillIU {(Π' _ _)} _ {IU'} _ u _ = ⊥-elim (subst isΠ u tt)
+    sqFillIU {(Π' _ _)} _ {(El' _)} _ u _ = ⊥-elim (subst isΠ u tt)
+    sqFillIU {(Π' _ _)} _ {ℕ'} _ u _ = ⊥-elim (subst isΠ u tt)
+    sqFillIU {(Π' _ _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (subst isΠ u tt)
+    sqFillIU {(Π' _ _)} _ {⊥'} _ u _ = ⊥-elim (subst isΠ u tt)
+    sqFillIU {(Π' _ _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (subst isΠ u tt)
+    sqFillIU {(Π' _ _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (subst isΠ u tt)
+    sqFillIU {(Σ' _ _)} _ {IU'} _ u _ = ⊥-elim (subst isΣ u tt)
+    sqFillIU {(Σ' _ _)} _ {(El' _)} _ u _ = ⊥-elim (subst isΣ u tt)
+    sqFillIU {(Σ' _ _)} _ {ℕ'} _ u _ = ⊥-elim (subst isΣ u tt)
+    sqFillIU {(Σ' _ _)} _ {(Π' _ _)} _ u _ = ⊥-elim (subst isΣ u tt)
+    sqFillIU {(Σ' _ _)} _ {⊥'} _ u _ = ⊥-elim (subst isΣ u tt)
+    sqFillIU {(Σ' _ _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (subst isΣ u tt)
+    sqFillIU {(Σ' _ _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (subst isΣ u tt)
+    sqFillIU {⊥'} _ {IU'} _ u _ = ⊥-elim (subst is⊥ u tt)
+    sqFillIU {⊥'} _ {(El' _)} _ u _ = ⊥-elim (subst is⊥ u tt)
+    sqFillIU {⊥'} _ {ℕ'} _ u _ = ⊥-elim (subst is⊥ u tt)
+    sqFillIU {⊥'} _ {(Π' _ _)} _ u _ = ⊥-elim (subst is⊥ u tt)
+    sqFillIU {⊥'} _ {(Σ' _ _)} _ u _ = ⊥-elim (subst is⊥ u tt)
+    sqFillIU {⊥'} _ {(_ ⊎' _)} _ u _ = ⊥-elim (subst is⊥ u tt)
+    sqFillIU {⊥'} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (subst is⊥ u tt)
+    sqFillIU {(_ ⊎' _)} _ {IU'} _ u _ = ⊥-elim (subst is⊎ u tt)
+    sqFillIU {(_ ⊎' _)} _ {(El' _)} _ u _ = ⊥-elim (subst is⊎ u tt)
+    sqFillIU {(_ ⊎' _)} _ {ℕ'} _ u _ = ⊥-elim (subst is⊎ u tt)
+    sqFillIU {(_ ⊎' _)} _ {(Π' _ _)} _ u _ = ⊥-elim (subst is⊎ u tt)
+    sqFillIU {(_ ⊎' _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (subst is⊎ u tt)
+    sqFillIU {(_ ⊎' _)} _ {⊥'} _ u _ = ⊥-elim (subst is⊎ u tt)
+    sqFillIU {(_ ⊎' _)} _ {(PathP' _ _ _)} _ u _ = ⊥-elim (subst is⊎ u tt)
+    sqFillIU {(PathP' _ _ _)} _ {IU'} _ u _ = ⊥-elim (subst isPathP u tt)
+    sqFillIU {(PathP' _ _ _)} _ {(El' _)} _ u _ = ⊥-elim (subst isPathP u tt)
+    sqFillIU {(PathP' _ _ _)} _ {ℕ'} _ u _ = ⊥-elim (subst isPathP u tt)
+    sqFillIU {(PathP' _ _ _)} _ {(Π' _ _)} _ u _ = ⊥-elim (subst isPathP u tt)
+    sqFillIU {(PathP' _ _ _)} _ {(Σ' _ _)} _ u _ = ⊥-elim (subst isPathP u tt)
+    sqFillIU {(PathP' _ _ _)} _ {⊥'} _ u _ = ⊥-elim (subst isPathP u tt)
+    sqFillIU {(PathP' _ _ _)} _ {(_ ⊎' _)} _ u _ = ⊥-elim (subst isPathP u tt)
 
     sqFillIUEl IU' = sqFillIUPrev
     sqFillIUEl (El' A') = sqFillElPrev A'

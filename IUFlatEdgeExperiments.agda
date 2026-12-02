@@ -6,9 +6,9 @@
 -- IUEdgeExperiments.agda and IUFlatEdgeExperiments.agda are the
 -- experiments of IUExperiments.agda / IUFlatExperiments.agda, with the same
 -- definitions and checks, names and order, run on the edge-rule towers.
--- Differences: in section 0 the encode checks use encEl / encΠ instead of
--- encodeIU, and the wall-* checks are new; exp1-CN-shape-* and
--- exp1-CN-naive-is-call, and experiment 6 (every code), are new.  A check that passes is live code; a
+-- Differences: in section 0 the encode checks use the per-head encodeEl /
+-- encodeΠ instead of encodeIU, and the decodeEncode-* checks are new;
+-- exp1-CN-shape-* and exp1-CN-naive-is-call, and experiment 6, are new.  A check that passes is live code; a
 -- check that fails is commented out, followed by the residual Agda
 -- reported (✗).  Checked with agda-cubical-uip-dev (2.9.0-a081e3f).
 --
@@ -21,8 +21,9 @@
 --       its recursive call in the Π' case) is stuck on a neutral corner.
 --       Both towers.
 --   (c) of the J towers (encodeIU = J gives the filler of refl ∙ p, not p)
---       is gone: encode reads the arguments off each point of the edge,
---       and decodeEncode is η at each point (IUEdge.agda).
+--       is gone: per head C, encodeC reads the arguments off each point of
+--       the edge, and the wall is decodeEncodeC at each point (IUEdge.agda,
+--       "The edge rules").
 --   (t) and (a) are the regularity gaps; (b) is stuck pattern matching.
 --   Verdicts that changed from the J towers: encode-El', encode-Π-closed-dom,
 --   encode-Π-path (✗ → ✓); on IU, exp1-CN-cod (timeout → ✗) and
@@ -39,9 +40,9 @@
 --     encode-El'                 ✓   ✓
 --     encode-Π-closed-dom        ✓   ✓
 --     encode-Π-path              ✓   ✓
---     wall-El'-refl              ✓   ✓
---     wall-Π-path                ✓   ✓
---     wall-neutral               ✗   ✗
+--     decodeEncode-El'-refl      ✓   ✓
+--     decodeEncode-Π-path        ✓   ✓
+--     decodeEncode-neutral       ✗   ✗
 --   1. sqFillIU on squares with Π' corners
 --     exp1-degen-isΠ             ✓   ✓
 --     exp1-degen-naive           ✗   ✗
@@ -177,9 +178,7 @@ module IUFlatEdgeExperiments where
     bu : b₀₀ ≡ b₁₀
     bd : b₀₁ ≡ b₁₁
 
-  isΠ : IU → Type
-  isΠ (Π' _ _) = ⊤
-  isΠ _        = ⊥
+  -- isΠ comes from the tower (the edge rules)
 
   isEl' : IU → Type
   isEl' (El' _) = ⊤
@@ -212,15 +211,16 @@ module IUFlatEdgeExperiments where
   ----------------------------------------------------------------------
   -- 0. Regularity
   -- Does transp / hcomp along a constant line or system reduce to the
-  -- identity?  And do the edge rules compute: encode (encEl, encΠ) reads the
-  -- arguments off each point of an edge, and the wall is η at each point?
+  -- identity?  And do the edge rules compute: at each point of an edge,
+  -- encodeC reads the arguments off, and decodeEncodeC (the wall of the outer
+  -- hcomp) is η, with the head carried along the edge by subst-filler?
   --
   -- Regularity is as in the J towers: transpIU is stuck on neutrals with
   -- parameters (t), and hcomp with a constant system never reduces on a
-  -- neutral base (a).  The edge rules compute: encEl refl and encΠ refl are
-  -- the arguments, encΠ on a Π'-line is the line (no (c)), and the wall on a
-  -- Π'-line or on refl is constant.  On a neutral edge the wall is stuck
-  -- (headAt), as the J's were.
+  -- neutral base (a).  The edge rules compute: encodeEl / encodeΠ along refl
+  -- give the arguments, along a Π'-line the line of arguments (no (c)), and
+  -- decodeEncodeΠ along a Π'-line or refl is refl, so the walls are constant.
+  -- On a neutral edge they are stuck, as the J's were.
   ----------------------------------------------------------------------
 
   reg-transp-ℕ : transp (λ _ → ℕ) i0 n ≡ n
@@ -237,26 +237,26 @@ module IUFlatEdgeExperiments where
   -- reg-hcomp-IU i = refl
   --   ✗  hcomp (λ { k (i = i0) → A ; k (i = i1) → A }) A  ≠  A   (a)
 
-  encode-El' : (j : I) → encEl {a₀} refl j ≡ a₀
+  encode-El' : (j : I) → encodeEl (El' a₀) (subst-filler isEl (refl {x = El' a₀}) tt j) ≡ a₀
   encode-El' j = refl
 
-  encode-Π-closed-dom : (j : I) → encΠ {ℕ'} {B₀} refl j ≡ (ℕ' , B₀)
+  encode-Π-closed-dom : (j : I) → encodeΠ (Π' ℕ' B₀) (subst-filler isΠ (refl {x = Π' ℕ' B₀}) tt j) ≡ (ℕ' , B₀)
   encode-Π-closed-dom j = refl
 
-  encode-Π-path : (j : I) → encΠ (λ j → Π' (al j) (cl j)) j ≡ (al j , cl j)
+  encode-Π-path : (j : I) → encodeΠ (Π' (al j) (cl j)) (subst-filler isΠ (λ j → Π' (al j) (cl j)) tt j) ≡ (al j , cl j)
   encode-Π-path j = refl
 
-  wall-El'-refl : (k j : I) → wall tt (refl {x = El' a₀}) k j ≡ El' a₀
-  wall-El'-refl k j = refl
+  decodeEncode-El'-refl : (k j : I) → decodeEncodeEl (El' a₀) (subst-filler isEl (refl {x = El' a₀}) tt j) k ≡ El' a₀
+  decodeEncode-El'-refl k j = refl
 
-  wall-Π-path : (k j : I) → wall tt (λ j → Π' (al j) (cl j)) k j ≡ Π' (al j) (cl j)
-  wall-Π-path k j = refl
+  decodeEncode-Π-path : (k j : I) → decodeEncodeΠ (Π' (al j) (cl j)) (subst-filler isΠ (λ j → Π' (al j) (cl j)) tt j) k ≡ Π' (al j) (cl j)
+  decodeEncode-Π-path k j = refl
 
   -- -- a neutral edge between Π' corners: is the wall constant?
-  -- wall-neutral : (e : ℕ→ℕ ≡ ℕ→ℕ) (k j : I) → wall tt e k j ≡ e j
-  -- wall-neutral e k j = refl
-  --   ✗  eta (Π' ℕ' (λ _ → ℕ')) (e j) (headAt tt e j) k  ≠  e j:  on a neutral
-  --      edge, headAt (a transport in sameHead) is stuck, so the wall is too
+  -- decodeEncode-neutral : (e : ℕ→ℕ ≡ ℕ→ℕ) (k j : I) → decodeEncodeΠ (e j) (subst-filler isΠ e tt j) k ≡ e j
+  -- decodeEncode-neutral e k j = refl
+  --   ✗  decodeEncodeΠ (e j) (subst-filler isΠ e tt j) k  ≠  e j:  on a neutral
+  --      edge, decodeEncodeΠ is stuck on e j (and the witness on the transport)
 
   ----------------------------------------------------------------------
   -- Experiment 1. sqFillIU on squares with Π' corners
@@ -264,7 +264,7 @@ module IUFlatEdgeExperiments where
   -- Π'-headed edges with domain and codomain each closed (C) or neutral (N),
   -- domain first; neutral edges that are not Π'-headed (NE).  Does the filler
   -- start with Π', and are its domain and codomain the naive ones, i.e. what
-  -- SqFillΣW gives on the argument square, without encΠ and the outer
+  -- SqFillΣW gives on the argument square, without encodeΠ and the outer
   -- hcomp?
   --
   --            head   domain             codomain
@@ -275,7 +275,7 @@ module IUFlatEdgeExperiments where
   --     NN     Π'     outer hcomp (a)    (over the domain)
   --     NE     hcomp  –                  –
   -- Same verdicts as with J, different reasons.  The arguments handed to the
-  -- recursive call are now exactly the naive ones (fst (encΠ l j) = al j), and
+  -- recursive call are now exactly the naive ones (fst (encodeΠ (l j) …) = al j), and
   -- the walls of the outer hcomp are constant.  What is left of a neutral
   -- component is that outer hcomp with a constant system: (a), plus (t) with
   -- parameters.  In CN the naive codomain is itself a constant-wall hcomp
@@ -387,8 +387,8 @@ module IUFlatEdgeExperiments where
 
   -- exp1-NC-dom : (i j : I) → dom (exp1-NC i j) ≡ sqFillIU al ar au ad i j
   -- exp1-NC-dom i j = refl
-  --   ✗  hcomp (walls Π' (al j) _ , constant) (sqFillIU (λ j → fst (encΠ … j)) …),
-  --      and  fst (encΠ … j)  is  al j:  the base is the naive call;
+  --   ✗  hcomp (walls Π' (al j) _ , constant) (sqFillIU (λ j → fst (encodeΠ (l j) …)) …),
+  --      and  fst (encodeΠ (l j) …)  is  al j:  the base is the naive call;
   --      only the outer hcomp with constant walls is left (a)
 
   exp1-NC-cod : (i j : I) (x : El (dom (exp1-NC i j))) → cod (exp1-NC i j) x ≡ ℕ'
@@ -419,7 +419,7 @@ module IUFlatEdgeExperiments where
 
   -- exp1-NE-isΠ : (i j : I) → isΠ (exp1-NE i j)
   -- exp1-NE-isΠ i j = tt
-  --   ✗  the head is  hcomp {IU} …:  the walls  eta (Π' ℕ' _) (el j) (headAt tt el j) k
+  --   ✗  the head is  hcomp {IU} …:  the walls  decodeEncodeΠ (el j) (subst-filler isΠ el tt j) k
   --      are stuck on the neutral edge, and end (k = i1) in  el j,  so the hcomp is
   --      not pushed into Π'.  No filler can be Π'-headed here: at i = i0 it must be  el j
 
@@ -466,8 +466,8 @@ module IUFlatEdgeExperiments where
 
   -- exp2-El'-const : (i j : I) → exp2-El' i j ≡ El' a₀
   -- exp2-El'-const i j = refl
-  --   ✗  El'-0 pushed:  hcomp (constant walls El' a₀) (sqFillIU₀ (encEl refl) … i j),
-  --      encEl refl is refl, but the level-0 sqFillIU is stuck on the neutral corner a₀ (b);
+  --   ✗  El'-0 pushed:  hcomp (constant walls El' a₀) (sqFillIU₀ (λ j → encodeEl (El' a₀) …) … i j),
+  --      the encoded edges are refl, but the level-0 sqFillIU is stuck on the neutral corner a₀ (b);
   --      then (a)
 
   exp2-Π-closed-const : (i j : I) → exp2-Π-closed i j ≡ ℕ→ℕ
@@ -702,6 +702,18 @@ module IUFlatEdgeExperiments where
   -- the hcomp the comparison fails (exp6-Π-control): that hcomp is all that is
   -- left, and an hcomp unit law (a) would remove it.
   ----------------------------------------------------------------------
+
+  -- same head (the edge towers export this; here it is local)
+  sameHead : IU → IU → Type
+  sameHead IU' IU' = ⊤
+  sameHead (El' _) (El' _) = ⊤
+  sameHead ℕ' ℕ' = ⊤
+  sameHead (Π' _ _) (Π' _ _) = ⊤
+  sameHead (Σ' _ _) (Σ' _ _) = ⊤
+  sameHead ⊥' ⊥' = ⊤
+  sameHead (_ ⊎' _) (_ ⊎' _) = ⊤
+  sameHead (PathP' _ _ _) (PathP' _ _ _) = ⊤
+  sameHead _ _ = ⊥
 
   exp6-ℕ'-head : (i j : I)
     → sameHead (ℕ') (sqFillIU {ℕ'} refl refl refl refl i j)
