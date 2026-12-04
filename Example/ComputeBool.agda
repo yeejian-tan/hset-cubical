@@ -65,7 +65,7 @@ computes : t ⟨ tt , tt ⟩' ≡ true
 computes = refl
 
 -- with postulate we get: t ⟨ tt , tt ⟩' -> transp (λ i → F (diagonal i)) i0 true -> transp (λ i → F ((T [ ctx-ext-subst-η σ i ]) ⟪ tt , refl ⟫ refl i)) i0 true; which gets stuck
--- with ctx-ext-subst-η defined (in Context.agda) as:
+-- with ctx-ext-subst-η defined (in ContextExtension.agda) as:
 -- ctx-ext-subst-η : (τ : Δ ⇒ Γ ,, T) → ⟨ π ⊚ τ , ext-subst-to-term τ ∈ T ⟩ ≡ τ
 -- ctx-ext-subst-η τ i .func = func τ
 -- ctx-ext-subst-η {T = T} τ i .naturality = uip (naturality ⟨ π ⊚ τ , ext-subst-to-term τ ∈ T ⟩) (naturality τ) i
