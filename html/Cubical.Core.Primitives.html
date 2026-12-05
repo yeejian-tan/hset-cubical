@@ -1,0 +1,208 @@
+<!DOCTYPE HTML>
+<html><head><meta charset="utf-8"><title>Cubical.Core.Primitives</title><link rel="stylesheet" href="Agda.css"></head><body><pre class="Agda"><a id="1" class="Comment">{-
+This file document and export the main primitives of Cubical Agda. It
+also defines some basic derived operations (composition and filling).
+
+-}</a>
+<a id="148" class="Keyword">module</a> <a id="155" href="Cubical.Core.Primitives.html" class="Module">Cubical.Core.Primitives</a> <a id="179" class="Keyword">where</a>
+
+<a id="186" class="Keyword">open</a> <a id="191" class="Keyword">import</a> <a id="198" href="Agda.Builtin.Cubical.Path.html" class="Module">Agda.Builtin.Cubical.Path</a> <a id="224" class="Keyword">public</a>
+<a id="231" class="Keyword">open</a> <a id="236" class="Keyword">import</a> <a id="243" href="Agda.Builtin.Cubical.Sub.html" class="Module">Agda.Builtin.Cubical.Sub</a> <a id="268" class="Keyword">public</a>
+  <a id="277" class="Keyword">renaming</a> <a id="286" class="Symbol">(</a><a id="287" href="Agda.Builtin.Cubical.Sub.html#398" class="Primitive">primSubOut</a> <a id="298" class="Symbol">to</a> <a id="301" class="Primitive">outS</a><a id="305" class="Symbol">)</a>
+<a id="307" class="Keyword">open</a> <a id="312" class="Keyword">import</a> <a id="319" href="Agda.Primitive.Cubical.html" class="Module">Agda.Primitive.Cubical</a> <a id="342" class="Keyword">public</a>
+  <a id="351" class="Keyword">renaming</a> <a id="360" class="Symbol">(</a> <a id="362" href="Agda.Primitive.Cubical.html#404" class="Primitive">primIMin</a>       <a id="377" class="Symbol">to</a> <a id="380" class="Keyword">infixr</a> <a id="387" class="Number">20</a> <a id="390" class="Primitive Operator">_∧_</a>  <a id="395" class="Comment">-- I → I → I</a>
+           <a id="419" class="Symbol">;</a> <a id="421" href="Agda.Primitive.Cubical.html#429" class="Primitive">primIMax</a>       <a id="436" class="Symbol">to</a> <a id="439" class="Keyword">infixr</a> <a id="446" class="Number">20</a> <a id="449" class="Primitive Operator">_∨_</a>  <a id="454" class="Comment">-- I → I → I</a>
+           <a id="478" class="Symbol">;</a> <a id="480" href="Agda.Primitive.Cubical.html#454" class="Primitive">primINeg</a>       <a id="495" class="Symbol">to</a> <a id="498" class="Keyword">infix</a>  <a id="505" class="Number">30</a> <a id="508" class="Primitive Operator">~_</a>   <a id="513" class="Comment">-- I → I</a>
+           <a id="533" class="Symbol">;</a> <a id="535" href="Agda.Primitive.Cubical.html#1186" class="Postulate">isOneEmpty</a>     <a id="550" class="Symbol">to</a> <a id="553" class="Postulate">empty</a>
+           <a id="570" class="Symbol">;</a> <a id="572" href="Agda.Primitive.Cubical.html#1708" class="Primitive">primComp</a>       <a id="587" class="Symbol">to</a> <a id="590" class="Primitive">comp</a>
+           <a id="606" class="Symbol">;</a> <a id="608" href="Agda.Primitive.Cubical.html#1935" class="Primitive">primHComp</a>      <a id="623" class="Symbol">to</a> <a id="626" class="Primitive">hcomp</a>
+           <a id="643" class="Symbol">;</a> <a id="645" href="Agda.Primitive.Cubical.html#1862" class="Primitive">primTransp</a>     <a id="660" class="Symbol">to</a> <a id="663" class="Primitive">transp</a>
+           <a id="681" class="Symbol">;</a> <a id="683" href="Agda.Primitive.Cubical.html#540" class="Postulate">itIsOne</a>        <a id="698" class="Symbol">to</a> <a id="701" class="Postulate">1=1</a> <a id="705" class="Symbol">)</a>
+
+<a id="708" class="Comment">-- This is to make sure all the primitives are loaded and ready to</a>
+<a id="775" class="Comment">-- compute hcomp/transp for the universe. Glue types themselves are</a>
+<a id="843" class="Comment">-- only available in Cubical.Core.Glue, which requires --cubical=full.</a>
+<a id="914" class="Keyword">import</a> <a id="921" href="Agda.Builtin.Cubical.HCompU.html" class="Module">Agda.Builtin.Cubical.HCompU</a>
+
+<a id="950" class="Keyword">open</a> <a id="955" class="Keyword">import</a> <a id="962" href="Agda.Primitive.html" class="Module">Agda.Primitive</a> <a id="977" class="Keyword">public</a>
+  <a id="986" class="Keyword">using</a>    <a id="995" class="Symbol">(</a> <a id="997" href="Agda.Primitive.html#800" class="Postulate">Level</a>
+           <a id="1014" class="Symbol">;</a> <a id="1016" href="Agda.Primitive.html#487" class="Primitive">SSet</a> <a id="1021" class="Symbol">)</a>
+  <a id="1025" class="Keyword">renaming</a> <a id="1034" class="Symbol">(</a> <a id="1036" href="Agda.Primitive.html#973" class="Primitive">lzero</a> <a id="1042" class="Symbol">to</a> <a id="1045" class="Primitive">ℓ-zero</a>
+           <a id="1063" class="Symbol">;</a> <a id="1065" href="Agda.Primitive.html#989" class="Primitive">lsuc</a>  <a id="1071" class="Symbol">to</a> <a id="1074" class="Primitive">ℓ-suc</a>
+           <a id="1091" class="Symbol">;</a> <a id="1093" href="Agda.Primitive.html#1019" class="Primitive Operator">_⊔_</a>   <a id="1099" class="Symbol">to</a> <a id="1102" class="Primitive">ℓ-max</a>
+           <a id="1119" class="Symbol">;</a> <a id="1121" href="Agda.Primitive.html#446" class="Primitive">Set</a>   <a id="1127" class="Symbol">to</a> <a id="1130" class="Primitive">Type</a>
+           <a id="1146" class="Symbol">;</a> <a id="1148" href="Agda.Primitive.html#570" class="Primitive">Setω</a>  <a id="1154" class="Symbol">to</a> <a id="1157" class="Primitive">Typeω</a> <a id="1163" class="Symbol">)</a>
+<a id="1165" class="Keyword">open</a> <a id="1170" class="Keyword">import</a> <a id="1177" href="Agda.Builtin.Sigma.html" class="Module">Agda.Builtin.Sigma</a> <a id="1196" class="Keyword">public</a>
+
+<a id="1204" class="Comment">-- This file document the Cubical Agda primitives. The primitives</a>
+<a id="1270" class="Comment">-- themselves are bound by the Agda files imported above.</a>
+
+<a id="1329" class="Comment">-- * The Interval</a>
+<a id="1347" class="Comment">-- I : IUniv</a>
+
+<a id="1361" class="Comment">-- Endpoints, Connections, Reversal</a>
+<a id="1397" class="Comment">-- i0 i1   : I</a>
+<a id="1412" class="Comment">-- _∧_ _∨_ : I → I → I</a>
+<a id="1435" class="Comment">-- ~_      : I → I</a>
+
+
+<a id="1456" class="Comment">-- * Dependent path type. (Path over Path)</a>
+
+<a id="1500" class="Comment">-- Introduced with lambda abstraction and eliminated with application,</a>
+<a id="1571" class="Comment">-- just like function types.</a>
+
+<a id="1601" class="Comment">-- PathP : ∀ {ℓ} (A : I → Type ℓ) → A i0 → A i1 → Type ℓ</a>
+
+<a id="1659" class="Keyword">infix</a> <a id="1665" class="Number">4</a> <a id="1667" href="Cubical.Core.Primitives.html#1675" class="Function Operator">_[_≡_]</a>
+
+<a id="_[_≡_]"></a><a id="1675" href="Cubical.Core.Primitives.html#1675" class="Function Operator">_[_≡_]</a> <a id="1682" class="Symbol">:</a> <a id="1684" class="Symbol">∀</a> <a id="1686" class="Symbol">{</a><a id="1687" href="Cubical.Core.Primitives.html#1687" class="Bound">ℓ</a><a id="1688" class="Symbol">}</a> <a id="1690" class="Symbol">(</a><a id="1691" href="Cubical.Core.Primitives.html#1691" class="Bound">A</a> <a id="1693" class="Symbol">:</a> <a id="1695" href="Agda.Primitive.Cubical.html#209" class="Datatype">I</a> <a id="1697" class="Symbol">→</a> <a id="1699" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="1704" href="Cubical.Core.Primitives.html#1687" class="Bound">ℓ</a><a id="1705" class="Symbol">)</a> <a id="1707" class="Symbol">→</a> <a id="1709" href="Cubical.Core.Primitives.html#1691" class="Bound">A</a> <a id="1711" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a> <a id="1714" class="Symbol">→</a> <a id="1716" href="Cubical.Core.Primitives.html#1691" class="Bound">A</a> <a id="1718" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a> <a id="1721" class="Symbol">→</a> <a id="1723" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="1728" href="Cubical.Core.Primitives.html#1687" class="Bound">ℓ</a>
+<a id="1730" href="Cubical.Core.Primitives.html#1675" class="Function Operator">_[_≡_]</a> <a id="1737" class="Symbol">=</a> <a id="1739" href="Agda.Primitive.Cubical.html#2024" class="Postulate">PathP</a>
+
+
+<a id="1747" class="Comment">-- Non dependent path types</a>
+
+<a id="Path"></a><a id="1776" href="Cubical.Core.Primitives.html#1776" class="Function">Path</a> <a id="1781" class="Symbol">:</a> <a id="1783" class="Symbol">∀</a> <a id="1785" class="Symbol">{</a><a id="1786" href="Cubical.Core.Primitives.html#1786" class="Bound">ℓ</a><a id="1787" class="Symbol">}</a> <a id="1789" class="Symbol">(</a><a id="1790" href="Cubical.Core.Primitives.html#1790" class="Bound">A</a> <a id="1792" class="Symbol">:</a> <a id="1794" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="1799" href="Cubical.Core.Primitives.html#1786" class="Bound">ℓ</a><a id="1800" class="Symbol">)</a> <a id="1802" class="Symbol">→</a> <a id="1804" href="Cubical.Core.Primitives.html#1790" class="Bound">A</a> <a id="1806" class="Symbol">→</a> <a id="1808" href="Cubical.Core.Primitives.html#1790" class="Bound">A</a> <a id="1810" class="Symbol">→</a> <a id="1812" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="1817" href="Cubical.Core.Primitives.html#1786" class="Bound">ℓ</a>
+<a id="1819" href="Cubical.Core.Primitives.html#1776" class="Function">Path</a> <a id="1824" href="Cubical.Core.Primitives.html#1824" class="Bound">A</a> <a id="1826" href="Cubical.Core.Primitives.html#1826" class="Bound">a</a> <a id="1828" href="Cubical.Core.Primitives.html#1828" class="Bound">b</a> <a id="1830" class="Symbol">=</a> <a id="1832" href="Agda.Primitive.Cubical.html#2024" class="Postulate">PathP</a> <a id="1838" class="Symbol">(λ</a> <a id="1841" href="Cubical.Core.Primitives.html#1841" class="Bound">_</a> <a id="1843" class="Symbol">→</a> <a id="1845" href="Cubical.Core.Primitives.html#1824" class="Bound">A</a><a id="1846" class="Symbol">)</a> <a id="1848" href="Cubical.Core.Primitives.html#1826" class="Bound">a</a> <a id="1850" href="Cubical.Core.Primitives.html#1828" class="Bound">b</a>
+
+<a id="1853" class="Comment">-- PathP (λ i → A) x y gets printed as x ≡ y when A does not mention i.</a>
+<a id="1925" class="Comment">--  _≡_ : ∀ {ℓ} {A : Type ℓ} → A → A → Type ℓ</a>
+<a id="1971" class="Comment">--  _≡_ {A = A} = PathP (λ _ → A)</a>
+
+
+<a id="2007" class="Comment">-- * @IsOne r@ represents the constraint &quot;r = i1&quot;.</a>
+<a id="2058" class="Comment">-- Often we will use &quot;φ&quot; for elements of I, when we intend to use them</a>
+<a id="2129" class="Comment">-- with IsOne (or Partial[P]).</a>
+<a id="2160" class="Comment">-- IsOne : I → SSet ℓ-zero</a>
+
+<a id="2188" class="Comment">-- i1 is indeed equal to i1.</a>
+<a id="2217" class="Comment">-- 1=1 : IsOne i1</a>
+
+
+<a id="2237" class="Comment">-- * Types of partial elements, and their dependent version.</a>
+
+<a id="2299" class="Comment">-- &quot;Partial φ A&quot; is a special version of &quot;IsOne φ → A&quot; with a more</a>
+<a id="2366" class="Comment">-- extensional judgmental equality.</a>
+<a id="2402" class="Comment">-- &quot;PartialP φ A&quot; allows &quot;A&quot; to be defined only on &quot;φ&quot;.</a>
+
+<a id="2459" class="Comment">-- Partial : ∀ {ℓ} → I → Type ℓ → SSet ℓ</a>
+<a id="2500" class="Comment">-- PartialP : ∀ {ℓ} → (φ : I) → Partial φ (Type ℓ) → SSet ℓ</a>
+
+<a id="2561" class="Comment">-- Partial elements are introduced by pattern matching with (r = i0)</a>
+<a id="2630" class="Comment">-- or (r = i1) constraints, like so:</a>
+
+<a id="2668" class="Keyword">private</a>
+  <a id="sys"></a><a id="2678" href="Cubical.Core.Primitives.html#2678" class="Function">sys</a> <a id="2682" class="Symbol">:</a> <a id="2684" class="Symbol">∀</a> <a id="2686" href="Cubical.Core.Primitives.html#2686" class="Bound">i</a> <a id="2688" class="Symbol">→</a> <a id="2690" href="Agda.Primitive.Cubical.html#1126" class="Primitive">Partial</a> <a id="2698" class="Symbol">(</a><a id="2699" href="Cubical.Core.Primitives.html#2686" class="Bound">i</a> <a id="2701" href="Cubical.Core.Primitives.html#449" class="Primitive Operator">∨</a> <a id="2703" href="Cubical.Core.Primitives.html#508" class="Primitive Operator">~</a> <a id="2705" href="Cubical.Core.Primitives.html#2686" class="Bound">i</a><a id="2706" class="Symbol">)</a> <a id="2708" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₁</a>
+  <a id="2716" href="Cubical.Core.Primitives.html#2678" class="Function">sys</a> <a id="2720" href="Cubical.Core.Primitives.html#2720" class="Bound">i</a> <a id="2722" class="Symbol">(</a><a id="2723" href="Cubical.Core.Primitives.html#2720" class="Bound">i</a> <a id="2725" class="Symbol">=</a> <a id="2727" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a><a id="2729" class="Symbol">)</a> <a id="2731" class="Symbol">=</a> <a id="2733" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a>
+  <a id="2741" href="Cubical.Core.Primitives.html#2678" class="Function">sys</a> <a id="2745" href="Cubical.Core.Primitives.html#2745" class="Bound">i</a> <a id="2747" class="Symbol">(</a><a id="2748" href="Cubical.Core.Primitives.html#2745" class="Bound">i</a> <a id="2750" class="Symbol">=</a> <a id="2752" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a><a id="2754" class="Symbol">)</a> <a id="2756" class="Symbol">=</a> <a id="2758" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a> <a id="2764" class="Symbol">→</a> <a id="2766" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a>
+
+  <a id="2775" class="Comment">-- It also works with pattern matching lambdas:</a>
+  <a id="2825" class="Comment">--  http://wiki.portal.chalmers.se/agda/pmwiki.php?n=ReferenceManual.PatternMatchingLambdas</a>
+  <a id="sys&#39;"></a><a id="2919" href="Cubical.Core.Primitives.html#2919" class="Function">sys&#39;</a> <a id="2924" class="Symbol">:</a> <a id="2926" class="Symbol">∀</a> <a id="2928" href="Cubical.Core.Primitives.html#2928" class="Bound">i</a> <a id="2930" class="Symbol">→</a> <a id="2932" href="Agda.Primitive.Cubical.html#1126" class="Primitive">Partial</a> <a id="2940" class="Symbol">(</a><a id="2941" href="Cubical.Core.Primitives.html#2928" class="Bound">i</a> <a id="2943" href="Cubical.Core.Primitives.html#449" class="Primitive Operator">∨</a> <a id="2945" href="Cubical.Core.Primitives.html#508" class="Primitive Operator">~</a> <a id="2947" href="Cubical.Core.Primitives.html#2928" class="Bound">i</a><a id="2948" class="Symbol">)</a> <a id="2950" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₁</a>
+  <a id="2958" href="Cubical.Core.Primitives.html#2919" class="Function">sys&#39;</a> <a id="2963" href="Cubical.Core.Primitives.html#2963" class="Bound">i</a> <a id="2965" class="Symbol">=</a> <a id="2967" class="Symbol">λ</a> <a id="2969" class="Symbol">{</a> <a id="2971" class="Symbol">(</a><a id="2972" href="Cubical.Core.Primitives.html#2963" class="Bound">i</a> <a id="2974" class="Symbol">=</a> <a id="2976" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a><a id="2978" class="Symbol">)</a> <a id="2980" class="Symbol">→</a> <a id="2982" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a>
+             <a id="3001" class="Symbol">;</a> <a id="3003" class="Symbol">(</a><a id="3004" href="Cubical.Core.Primitives.html#2963" class="Bound">i</a> <a id="3006" class="Symbol">=</a> <a id="3008" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a><a id="3010" class="Symbol">)</a> <a id="3012" class="Symbol">→</a> <a id="3014" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a> <a id="3020" class="Symbol">→</a> <a id="3022" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a>
+             <a id="3041" class="Symbol">}</a>
+
+  <a id="3046" class="Comment">-- When the cases overlap they must agree.</a>
+  <a id="sys2"></a><a id="3091" href="Cubical.Core.Primitives.html#3091" class="Function">sys2</a> <a id="3096" class="Symbol">:</a> <a id="3098" class="Symbol">∀</a> <a id="3100" href="Cubical.Core.Primitives.html#3100" class="Bound">i</a> <a id="3102" href="Cubical.Core.Primitives.html#3102" class="Bound">j</a> <a id="3104" class="Symbol">→</a> <a id="3106" href="Agda.Primitive.Cubical.html#1126" class="Primitive">Partial</a> <a id="3114" class="Symbol">(</a><a id="3115" href="Cubical.Core.Primitives.html#3100" class="Bound">i</a> <a id="3117" href="Cubical.Core.Primitives.html#449" class="Primitive Operator">∨</a> <a id="3119" class="Symbol">(</a><a id="3120" href="Cubical.Core.Primitives.html#3100" class="Bound">i</a> <a id="3122" href="Cubical.Core.Primitives.html#390" class="Primitive Operator">∧</a> <a id="3124" href="Cubical.Core.Primitives.html#3102" class="Bound">j</a><a id="3125" class="Symbol">))</a> <a id="3128" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₁</a>
+  <a id="3136" href="Cubical.Core.Primitives.html#3091" class="Function">sys2</a> <a id="3141" href="Cubical.Core.Primitives.html#3141" class="Bound">i</a> <a id="3143" href="Cubical.Core.Primitives.html#3143" class="Bound">j</a> <a id="3145" class="Symbol">=</a> <a id="3147" class="Symbol">λ</a> <a id="3149" class="Symbol">{</a> <a id="3151" class="Symbol">(</a><a id="3152" href="Cubical.Core.Primitives.html#3141" class="Bound">i</a> <a id="3154" class="Symbol">=</a> <a id="3156" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a><a id="3158" class="Symbol">)</a>          <a id="3169" class="Symbol">→</a> <a id="3171" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a>
+               <a id="3192" class="Symbol">;</a> <a id="3194" class="Symbol">(</a><a id="3195" href="Cubical.Core.Primitives.html#3141" class="Bound">i</a> <a id="3197" class="Symbol">=</a> <a id="3199" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a><a id="3201" class="Symbol">)</a> <a id="3203" class="Symbol">(</a><a id="3204" href="Cubical.Core.Primitives.html#3143" class="Bound">j</a> <a id="3206" class="Symbol">=</a> <a id="3208" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a><a id="3210" class="Symbol">)</a> <a id="3212" class="Symbol">→</a> <a id="3214" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₀</a>
+               <a id="3235" class="Symbol">}</a>
+
+  <a id="3240" class="Comment">-- (i0 = i1) is actually absurd.</a>
+  <a id="sys3"></a><a id="3275" href="Cubical.Core.Primitives.html#3275" class="Function">sys3</a> <a id="3280" class="Symbol">:</a> <a id="3282" href="Agda.Primitive.Cubical.html#1126" class="Primitive">Partial</a> <a id="3290" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a> <a id="3293" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type₁</a>
+  <a id="3301" href="Cubical.Core.Primitives.html#3275" class="Function">sys3</a> <a id="3306" class="Symbol">=</a> <a id="3308" class="Symbol">λ</a> <a id="3310" class="Symbol">{</a> <a id="3312" class="Symbol">()</a> <a id="3315" class="Symbol">}</a>
+
+
+<a id="3319" class="Comment">-- * There are cubical subtypes as in CCHM. Note that these are not</a>
+<a id="3387" class="Comment">-- fibrant (hence in SSet ℓ):</a>
+
+<a id="_[_↦_]"></a><a id="3418" href="Cubical.Core.Primitives.html#3418" class="Function Operator">_[_↦_]</a> <a id="3425" class="Symbol">:</a> <a id="3427" class="Symbol">∀</a> <a id="3429" class="Symbol">{</a><a id="3430" href="Cubical.Core.Primitives.html#3430" class="Bound">ℓ</a><a id="3431" class="Symbol">}</a> <a id="3433" class="Symbol">(</a><a id="3434" href="Cubical.Core.Primitives.html#3434" class="Bound">A</a> <a id="3436" class="Symbol">:</a> <a id="3438" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="3443" href="Cubical.Core.Primitives.html#3430" class="Bound">ℓ</a><a id="3444" class="Symbol">)</a> <a id="3446" class="Symbol">(</a><a id="3447" href="Cubical.Core.Primitives.html#3447" class="Bound">φ</a> <a id="3449" class="Symbol">:</a> <a id="3451" href="Agda.Primitive.Cubical.html#209" class="Datatype">I</a><a id="3452" class="Symbol">)</a> <a id="3454" class="Symbol">(</a><a id="3455" href="Cubical.Core.Primitives.html#3455" class="Bound">u</a> <a id="3457" class="Symbol">:</a> <a id="3459" href="Agda.Primitive.Cubical.html#1126" class="Primitive">Partial</a> <a id="3467" href="Cubical.Core.Primitives.html#3447" class="Bound">φ</a> <a id="3469" href="Cubical.Core.Primitives.html#3434" class="Bound">A</a><a id="3470" class="Symbol">)</a> <a id="3472" class="Symbol">→</a> <a id="3474" href="Agda.Primitive.html#487" class="Primitive">SSet</a> <a id="3479" href="Cubical.Core.Primitives.html#3430" class="Bound">ℓ</a>
+<a id="3481" href="Cubical.Core.Primitives.html#3481" class="Bound">A</a> <a id="3483" href="Cubical.Core.Primitives.html#3418" class="Function Operator">[</a> <a id="3485" href="Cubical.Core.Primitives.html#3485" class="Bound">φ</a> <a id="3487" href="Cubical.Core.Primitives.html#3418" class="Function Operator">↦</a> <a id="3489" href="Cubical.Core.Primitives.html#3489" class="Bound">u</a> <a id="3491" href="Cubical.Core.Primitives.html#3418" class="Function Operator">]</a> <a id="3493" class="Symbol">=</a> <a id="3495" href="Agda.Builtin.Cubical.Sub.html#189" class="Postulate">Sub</a> <a id="3499" href="Cubical.Core.Primitives.html#3481" class="Bound">A</a> <a id="3501" href="Cubical.Core.Primitives.html#3485" class="Bound">φ</a> <a id="3503" href="Cubical.Core.Primitives.html#3489" class="Bound">u</a>
+
+<a id="3506" class="Keyword">infix</a> <a id="3512" class="Number">4</a> <a id="3514" href="Cubical.Core.Primitives.html#3418" class="Function Operator">_[_↦_]</a>
+
+<a id="3522" class="Comment">-- Any element u : A can be seen as an element of A [ φ ↦ u ] which</a>
+<a id="3590" class="Comment">-- agrees with u on φ:</a>
+
+<a id="3614" class="Comment">-- inS : ∀ {ℓ} {A : Type ℓ} {φ} (u : A) → A [ φ ↦ (λ _ → u) ]</a>
+
+<a id="3677" class="Comment">-- One can also forget that an element agrees with u on φ:</a>
+
+<a id="3737" class="Comment">-- outS : ∀ {ℓ} {A : Type ℓ} {φ : I} {u : Partial φ A} → A [ φ ↦ u ] → A</a>
+
+
+<a id="3812" class="Comment">-- * Composition operation according to [CCHM 18].</a>
+<a id="3863" class="Comment">-- When calling &quot;comp A φ u a&quot; Agda makes sure that &quot;a&quot; agrees with &quot;u i0&quot; on &quot;φ&quot;.</a>
+<a id="3946" class="Comment">-- compCCHM : ∀ {ℓ} (A : (i : I) → Type ℓ) (φ : I) (u : ∀ i → Partial φ (A i)) (a : A i0) → A i1</a>
+
+<a id="4044" class="Comment">-- Note: this is not recommended to use, instead use the CHM</a>
+<a id="4105" class="Comment">-- primitives! The reason is that these work with HITs and produce</a>
+<a id="4172" class="Comment">-- fewer empty systems.</a>
+
+
+<a id="4198" class="Comment">-- * Generalized transport and homogeneous composition [CHM 18].</a>
+
+<a id="4264" class="Comment">-- When calling &quot;transp A φ a&quot; Agda makes sure that &quot;A&quot; is constant on &quot;φ&quot; (see below).</a>
+<a id="4352" class="Comment">-- transp : ∀ {ℓ} (A : I → Type ℓ) (φ : I) (a : A i0) → A i1</a>
+
+<a id="4414" class="Comment">-- &quot;A&quot; being constant on &quot;φ&quot; means that &quot;A&quot; should be a constant function whenever the</a>
+<a id="4501" class="Comment">-- constraint &quot;φ = i1&quot; is satisfied. For example:</a>
+<a id="4551" class="Comment">-- - If &quot;φ&quot; is &quot;i0&quot; then &quot;A&quot; can be anything, since this condition is vacuously true.</a>
+<a id="4637" class="Comment">-- - If &quot;φ&quot; is &quot;i1&quot; then &quot;A&quot; must be a constant function.</a>
+<a id="4695" class="Comment">-- - If &quot;φ&quot; is some in-scope variable &quot;i&quot; then &quot;A&quot; only needs to be a constant function</a>
+<a id="4783" class="Comment">--   when substituting &quot;i1&quot; for &quot;i&quot;.</a>
+
+<a id="4821" class="Comment">-- When calling &quot;hcomp A φ u a&quot; Agda makes sure that &quot;a&quot; agrees with &quot;u i0&quot; on &quot;φ&quot;.</a>
+<a id="4905" class="Comment">-- hcomp : ∀ {ℓ} {A : Type ℓ} {φ : I} (u : I → Partial φ A) (a : A) → A</a>
+
+<a id="4978" class="Keyword">private</a>
+  <a id="4988" class="Keyword">variable</a>
+    <a id="5001" href="Cubical.Core.Primitives.html#5001" class="Generalizable">ℓ</a>  <a id="5004" class="Symbol">:</a> <a id="5006" href="Agda.Primitive.html#800" class="Postulate">Level</a>
+    <a id="5016" href="Cubical.Core.Primitives.html#5016" class="Generalizable">ℓ&#39;</a> <a id="5019" class="Symbol">:</a> <a id="5021" href="Agda.Primitive.Cubical.html#209" class="Datatype">I</a> <a id="5023" class="Symbol">→</a> <a id="5025" href="Agda.Primitive.html#800" class="Postulate">Level</a>
+
+<a id="5032" class="Comment">-- Homogeneous filling</a>
+<a id="hfill"></a><a id="5055" href="Cubical.Core.Primitives.html#5055" class="Function">hfill</a> <a id="5061" class="Symbol">:</a> <a id="5063" class="Symbol">{</a><a id="5064" href="Cubical.Core.Primitives.html#5064" class="Bound">A</a> <a id="5066" class="Symbol">:</a> <a id="5068" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="5073" href="Cubical.Core.Primitives.html#5001" class="Generalizable">ℓ</a><a id="5074" class="Symbol">}</a>
+        <a id="5084" class="Symbol">{</a><a id="5085" href="Cubical.Core.Primitives.html#5085" class="Bound">φ</a> <a id="5087" class="Symbol">:</a> <a id="5089" href="Agda.Primitive.Cubical.html#209" class="Datatype">I</a><a id="5090" class="Symbol">}</a>
+        <a id="5100" class="Symbol">(</a><a id="5101" href="Cubical.Core.Primitives.html#5101" class="Bound">u</a> <a id="5103" class="Symbol">:</a> <a id="5105" class="Symbol">∀</a> <a id="5107" href="Cubical.Core.Primitives.html#5107" class="Bound">i</a> <a id="5109" class="Symbol">→</a> <a id="5111" href="Agda.Primitive.Cubical.html#1126" class="Primitive">Partial</a> <a id="5119" href="Cubical.Core.Primitives.html#5085" class="Bound">φ</a> <a id="5121" href="Cubical.Core.Primitives.html#5064" class="Bound">A</a><a id="5122" class="Symbol">)</a>
+        <a id="5132" class="Symbol">(</a><a id="5133" href="Cubical.Core.Primitives.html#5133" class="Bound">u0</a> <a id="5136" class="Symbol">:</a> <a id="5138" href="Cubical.Core.Primitives.html#5064" class="Bound">A</a> <a id="5140" href="Cubical.Core.Primitives.html#3418" class="Function Operator">[</a> <a id="5142" href="Cubical.Core.Primitives.html#5085" class="Bound">φ</a> <a id="5144" href="Cubical.Core.Primitives.html#3418" class="Function Operator">↦</a> <a id="5146" href="Cubical.Core.Primitives.html#5101" class="Bound">u</a> <a id="5148" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a> <a id="5151" href="Cubical.Core.Primitives.html#3418" class="Function Operator">]</a><a id="5152" class="Symbol">)</a>
+        <a id="5162" class="Comment">-----------------------</a>
+        <a id="5194" class="Symbol">(</a><a id="5195" href="Cubical.Core.Primitives.html#5195" class="Bound">i</a> <a id="5197" class="Symbol">:</a> <a id="5199" href="Agda.Primitive.Cubical.html#209" class="Datatype">I</a><a id="5200" class="Symbol">)</a> <a id="5202" class="Symbol">→</a> <a id="5204" href="Cubical.Core.Primitives.html#5064" class="Bound">A</a>
+<a id="5206" href="Cubical.Core.Primitives.html#5055" class="Function">hfill</a> <a id="5212" class="Symbol">{</a><a id="5213" class="Argument">φ</a> <a id="5215" class="Symbol">=</a> <a id="5217" href="Cubical.Core.Primitives.html#5217" class="Bound">φ</a><a id="5218" class="Symbol">}</a> <a id="5220" href="Cubical.Core.Primitives.html#5220" class="Bound">u</a> <a id="5222" href="Cubical.Core.Primitives.html#5222" class="Bound">u0</a> <a id="5225" href="Cubical.Core.Primitives.html#5225" class="Bound">i</a> <a id="5227" class="Symbol">=</a>
+  <a id="5231" href="Cubical.Core.Primitives.html#626" class="Primitive">hcomp</a> <a id="5237" class="Symbol">(λ</a> <a id="5240" href="Cubical.Core.Primitives.html#5240" class="Bound">j</a> <a id="5242" class="Symbol">→</a> <a id="5244" class="Symbol">λ</a> <a id="5246" class="Symbol">{</a> <a id="5248" class="Symbol">(</a><a id="5249" href="Cubical.Core.Primitives.html#5217" class="Bound">φ</a> <a id="5251" class="Symbol">=</a> <a id="5253" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a><a id="5255" class="Symbol">)</a> <a id="5257" class="Symbol">→</a> <a id="5259" href="Cubical.Core.Primitives.html#5220" class="Bound">u</a> <a id="5261" class="Symbol">(</a><a id="5262" href="Cubical.Core.Primitives.html#5225" class="Bound">i</a> <a id="5264" href="Cubical.Core.Primitives.html#390" class="Primitive Operator">∧</a> <a id="5266" href="Cubical.Core.Primitives.html#5240" class="Bound">j</a><a id="5267" class="Symbol">)</a> <a id="5269" href="Cubical.Core.Primitives.html#701" class="Postulate">1=1</a>
+                 <a id="5290" class="Symbol">;</a> <a id="5292" class="Symbol">(</a><a id="5293" href="Cubical.Core.Primitives.html#5225" class="Bound">i</a> <a id="5295" class="Symbol">=</a> <a id="5297" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a><a id="5299" class="Symbol">)</a> <a id="5301" class="Symbol">→</a> <a id="5303" href="Cubical.Core.Primitives.html#301" class="Primitive">outS</a> <a id="5308" href="Cubical.Core.Primitives.html#5222" class="Bound">u0</a> <a id="5311" class="Symbol">})</a>
+        <a id="5322" class="Symbol">(</a><a id="5323" href="Cubical.Core.Primitives.html#301" class="Primitive">outS</a> <a id="5328" href="Cubical.Core.Primitives.html#5222" class="Bound">u0</a><a id="5330" class="Symbol">)</a>
+
+<a id="5333" class="Comment">-- Heterogeneous composition can defined as in CHM, however we use the</a>
+<a id="5404" class="Comment">-- builtin one as it doesn&#39;t require u0 to be a cubical subtype. This</a>
+<a id="5474" class="Comment">-- reduces the number of inS&#39;s a lot.</a>
+<a id="5512" class="Comment">-- comp : (A : ∀ i → Type (ℓ&#39; i))</a>
+<a id="5546" class="Comment">--        {φ : I}</a>
+<a id="5564" class="Comment">--        (u : ∀ i → Partial φ (A i))</a>
+<a id="5602" class="Comment">--        (u0 : A i0 [ φ ↦ u i0 ])</a>
+<a id="5637" class="Comment">--      → ---------------------------</a>
+<a id="5675" class="Comment">--        A i1</a>
+<a id="5690" class="Comment">-- comp A {φ = φ} u u0 =</a>
+<a id="5715" class="Comment">--   hcomp (λ i → λ { (φ = i1) → transp (λ j → A (i ∨ j)) i (u _ 1=1) })</a>
+<a id="5788" class="Comment">--         (transp A i0 (outS u0))</a>
+
+<a id="5824" class="Comment">-- Heterogeneous filling defined using comp</a>
+<a id="fill"></a><a id="5868" href="Cubical.Core.Primitives.html#5868" class="Function">fill</a> <a id="5873" class="Symbol">:</a> <a id="5875" class="Symbol">(</a><a id="5876" href="Cubical.Core.Primitives.html#5876" class="Bound">A</a> <a id="5878" class="Symbol">:</a> <a id="5880" class="Symbol">∀</a> <a id="5882" href="Cubical.Core.Primitives.html#5882" class="Bound">i</a> <a id="5884" class="Symbol">→</a> <a id="5886" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="5891" class="Symbol">(</a><a id="5892" href="Cubical.Core.Primitives.html#5016" class="Generalizable">ℓ&#39;</a> <a id="5895" href="Cubical.Core.Primitives.html#5882" class="Bound">i</a><a id="5896" class="Symbol">))</a>
+       <a id="5906" class="Symbol">{</a><a id="5907" href="Cubical.Core.Primitives.html#5907" class="Bound">φ</a> <a id="5909" class="Symbol">:</a> <a id="5911" href="Agda.Primitive.Cubical.html#209" class="Datatype">I</a><a id="5912" class="Symbol">}</a>
+       <a id="5921" class="Symbol">(</a><a id="5922" href="Cubical.Core.Primitives.html#5922" class="Bound">u</a> <a id="5924" class="Symbol">:</a> <a id="5926" class="Symbol">∀</a> <a id="5928" href="Cubical.Core.Primitives.html#5928" class="Bound">i</a> <a id="5930" class="Symbol">→</a> <a id="5932" href="Agda.Primitive.Cubical.html#1126" class="Primitive">Partial</a> <a id="5940" href="Cubical.Core.Primitives.html#5907" class="Bound">φ</a> <a id="5942" class="Symbol">(</a><a id="5943" href="Cubical.Core.Primitives.html#5876" class="Bound">A</a> <a id="5945" href="Cubical.Core.Primitives.html#5928" class="Bound">i</a><a id="5946" class="Symbol">))</a>
+       <a id="5956" class="Symbol">(</a><a id="5957" href="Cubical.Core.Primitives.html#5957" class="Bound">u0</a> <a id="5960" class="Symbol">:</a> <a id="5962" href="Cubical.Core.Primitives.html#5876" class="Bound">A</a> <a id="5964" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a> <a id="5967" href="Cubical.Core.Primitives.html#3418" class="Function Operator">[</a> <a id="5969" href="Cubical.Core.Primitives.html#5907" class="Bound">φ</a> <a id="5971" href="Cubical.Core.Primitives.html#3418" class="Function Operator">↦</a> <a id="5973" href="Cubical.Core.Primitives.html#5922" class="Bound">u</a> <a id="5975" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a> <a id="5978" href="Cubical.Core.Primitives.html#3418" class="Function Operator">]</a><a id="5979" class="Symbol">)</a>
+       <a id="5988" class="Comment">---------------------------</a>
+       <a id="6023" class="Symbol">(</a><a id="6024" href="Cubical.Core.Primitives.html#6024" class="Bound">i</a> <a id="6026" class="Symbol">:</a> <a id="6028" href="Agda.Primitive.Cubical.html#209" class="Datatype">I</a><a id="6029" class="Symbol">)</a> <a id="6031" class="Symbol">→</a> <a id="6033" href="Cubical.Core.Primitives.html#5876" class="Bound">A</a> <a id="6035" href="Cubical.Core.Primitives.html#6024" class="Bound">i</a>
+<a id="6037" href="Cubical.Core.Primitives.html#5868" class="Function">fill</a> <a id="6042" href="Cubical.Core.Primitives.html#6042" class="Bound">A</a> <a id="6044" class="Symbol">{</a><a id="6045" class="Argument">φ</a> <a id="6047" class="Symbol">=</a> <a id="6049" href="Cubical.Core.Primitives.html#6049" class="Bound">φ</a><a id="6050" class="Symbol">}</a> <a id="6052" href="Cubical.Core.Primitives.html#6052" class="Bound">u</a> <a id="6054" href="Cubical.Core.Primitives.html#6054" class="Bound">u0</a> <a id="6057" href="Cubical.Core.Primitives.html#6057" class="Bound">i</a> <a id="6059" class="Symbol">=</a>
+  <a id="6063" href="Cubical.Core.Primitives.html#590" class="Primitive">comp</a> <a id="6068" class="Symbol">(λ</a> <a id="6071" href="Cubical.Core.Primitives.html#6071" class="Bound">j</a> <a id="6073" class="Symbol">→</a> <a id="6075" href="Cubical.Core.Primitives.html#6042" class="Bound">A</a> <a id="6077" class="Symbol">(</a><a id="6078" href="Cubical.Core.Primitives.html#6057" class="Bound">i</a> <a id="6080" href="Cubical.Core.Primitives.html#390" class="Primitive Operator">∧</a> <a id="6082" href="Cubical.Core.Primitives.html#6071" class="Bound">j</a><a id="6083" class="Symbol">))</a>
+       <a id="6093" class="Symbol">(λ</a> <a id="6096" href="Cubical.Core.Primitives.html#6096" class="Bound">j</a> <a id="6098" class="Symbol">→</a> <a id="6100" class="Symbol">λ</a> <a id="6102" class="Symbol">{</a> <a id="6104" class="Symbol">(</a><a id="6105" href="Cubical.Core.Primitives.html#6049" class="Bound">φ</a> <a id="6107" class="Symbol">=</a> <a id="6109" href="Agda.Primitive.Cubical.html#280" class="InductiveConstructor">i1</a><a id="6111" class="Symbol">)</a> <a id="6113" class="Symbol">→</a> <a id="6115" href="Cubical.Core.Primitives.html#6052" class="Bound">u</a> <a id="6117" class="Symbol">(</a><a id="6118" href="Cubical.Core.Primitives.html#6057" class="Bound">i</a> <a id="6120" href="Cubical.Core.Primitives.html#390" class="Primitive Operator">∧</a> <a id="6122" href="Cubical.Core.Primitives.html#6096" class="Bound">j</a><a id="6123" class="Symbol">)</a> <a id="6125" href="Cubical.Core.Primitives.html#701" class="Postulate">1=1</a>
+                <a id="6145" class="Symbol">;</a> <a id="6147" class="Symbol">(</a><a id="6148" href="Cubical.Core.Primitives.html#6057" class="Bound">i</a> <a id="6150" class="Symbol">=</a> <a id="6152" href="Agda.Primitive.Cubical.html#252" class="InductiveConstructor">i0</a><a id="6154" class="Symbol">)</a> <a id="6156" class="Symbol">→</a> <a id="6158" href="Cubical.Core.Primitives.html#301" class="Primitive">outS</a> <a id="6163" href="Cubical.Core.Primitives.html#6054" class="Bound">u0</a> <a id="6166" class="Symbol">})</a>
+       <a id="6176" class="Symbol">(</a><a id="6177" href="Cubical.Core.Primitives.html#301" class="Primitive">outS</a> <a id="6182" href="Cubical.Core.Primitives.html#6054" class="Bound">u0</a><a id="6184" class="Symbol">)</a>
+
+<a id="6187" class="Comment">-- Σ-types</a>
+<a id="6198" class="Keyword">infix</a> <a id="6204" class="Number">2</a> <a id="6206" href="Cubical.Core.Primitives.html#6216" class="Function">Σ-syntax</a>
+
+<a id="Σ-syntax"></a><a id="6216" href="Cubical.Core.Primitives.html#6216" class="Function">Σ-syntax</a> <a id="6225" class="Symbol">:</a> <a id="6227" class="Symbol">∀</a> <a id="6229" class="Symbol">{</a><a id="6230" href="Cubical.Core.Primitives.html#6230" class="Bound">ℓ</a> <a id="6232" href="Cubical.Core.Primitives.html#6232" class="Bound">ℓ&#39;</a><a id="6234" class="Symbol">}</a> <a id="6236" class="Symbol">(</a><a id="6237" href="Cubical.Core.Primitives.html#6237" class="Bound">A</a> <a id="6239" class="Symbol">:</a> <a id="6241" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="6246" href="Cubical.Core.Primitives.html#6230" class="Bound">ℓ</a><a id="6247" class="Symbol">)</a> <a id="6249" class="Symbol">(</a><a id="6250" href="Cubical.Core.Primitives.html#6250" class="Bound">B</a> <a id="6252" class="Symbol">:</a> <a id="6254" href="Cubical.Core.Primitives.html#6237" class="Bound">A</a> <a id="6256" class="Symbol">→</a> <a id="6258" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="6263" href="Cubical.Core.Primitives.html#6232" class="Bound">ℓ&#39;</a><a id="6265" class="Symbol">)</a> <a id="6267" class="Symbol">→</a> <a id="6269" href="Cubical.Core.Primitives.html#1130" class="Primitive">Type</a> <a id="6274" class="Symbol">(</a><a id="6275" href="Cubical.Core.Primitives.html#1102" class="Primitive">ℓ-max</a> <a id="6281" href="Cubical.Core.Primitives.html#6230" class="Bound">ℓ</a> <a id="6283" href="Cubical.Core.Primitives.html#6232" class="Bound">ℓ&#39;</a><a id="6285" class="Symbol">)</a>
+<a id="6287" href="Cubical.Core.Primitives.html#6216" class="Function">Σ-syntax</a> <a id="6296" class="Symbol">=</a> <a id="6298" href="Agda.Builtin.Sigma.html#182" class="Record">Σ</a>
+
+<a id="6301" class="Keyword">syntax</a> Σ-syntax <a id="6317" class="Bound">A</a> <a id="6319" class="Symbol">(λ</a> <a id="6322" class="Bound">x</a> <a id="6324" class="Symbol">→</a> <a id="6326" class="Bound">B</a><a id="6327" class="Symbol">)</a> <a id="6329" class="Symbol">=</a> <a id="6331" class="Function">Σ[</a> <a id="6334" class="Bound">x</a> <a id="6336" class="Function">∈</a> <a id="6338" class="Bound">A</a> <a id="6340" class="Function">]</a> <a id="6342" class="Bound">B</a>
+</pre></body></html>
