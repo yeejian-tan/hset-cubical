@@ -138,7 +138,6 @@ import Archive.IUParamEdge as Tower
 module Archive.IUParamEdgeExperiments where
   -- the universe at level 1, parametrised by level 0
   open Tower.Step (Tower.IUEl 0) (Tower.sqFillIU 0) (Tower.sqFillIUEl 0)
-  open Tower using (subst-filler)
 
   IU₀ : Type
   IU₀ = Tower.IUEl 0 .fst
