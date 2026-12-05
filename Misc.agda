@@ -1,17 +1,7 @@
--- If you are running mainline Agda, use --cubical
 {-# OPTIONS --cubical=no-glue #-}
 
--- Prelude is glue-free: --cubical=no-glue works out of the box.
-open import Cubical.Foundations.Prelude
-  using (
-    Level; Type; _≡_; refl; Square;
-    I; _∧_; _∨_; ~_; i0; i1;
-    Σ-syntax; fst; snd;
-    cong; transport; PathP; transp; transport-filler; comp; Partial; _[_↦_]; inS; outS; hcomp;
-    isProp; J; transportRefl; sym; toPathP
-  )
-
-open import SqFill using (SqFill)
+open import Helper
+open import SqFillDef using (SqFill)
 
 SqFill-lr→ud : {A : Type}
   {lu ld : A} (l : lu ≡ ld)

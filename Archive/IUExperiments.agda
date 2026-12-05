@@ -1,0 +1,668 @@
+{-# OPTIONS --cubical=no-glue #-}
+
+-- Experiments for the questions at the bottom of Archive/IUParam.agda, run on the
+-- parameterless tower with the edge rules, IU.agda (level 1 over level 0).
+--
+-- Archive/IUParamEdgeExperiments.agda and Archive/IUExperiments.agda are the
+-- experiments of Archive/IUParamExperiments.agda / Archive/IUFlatJExperiments.agda, with the same
+-- definitions and checks, names and order, run on the edge-rule towers.
+-- Differences: in section 0 the encode checks use the per-head encodeEl /
+-- encodeΠ instead of encodeIU, and the decodeEncode-* checks are new;
+-- exp1-CN-shape-* and exp1-CN-naive-is-call, and experiment 6 (for this
+-- tower now in IUShape.agda), are new.  A check that passes is live code; a
+-- check that fails is commented out, followed by the residual Agda
+-- reported (✗).  Checked with agda-cubical-uip-dev (2.9.0-a081e3f).
+--
+-- Obstructions found:
+--   (t) transp (λ _ → IU) i0 A is a stuck transpIU: no transport
+--       regularity for data types with parameters.  IU only.
+--   (a) no constant-system rule for hcomp on a data type with a neutral
+--       base: hcomp [φ ↦ a] a ≠ a, even for ℕ.  Both towers.
+--   (b) sqFillIU decides by case-splitting on its corners, so it (and
+--       its recursive call in the Π' case) is stuck on a neutral corner.
+--       Both towers.
+--   (c) of the J towers (encodeIU = J gives the filler of refl ∙ p, not p)
+--       is gone: per head C, encodeC reads the arguments off each point of
+--       the edge, and the wall is decodeEncodeC at each point (Archive/IUParamEdge.agda,
+--       "The edge rules").
+--   (t) and (a) are the regularity gaps; (b) is stuck pattern matching.
+--   Verdicts that changed from the J towers: encode-El', encode-Π-closed-dom,
+--   encode-Π-path (✗ → ✓); on IU, exp1-CN-cod (timeout → ✗) and
+--   exp2-Π-closed-dom-cod (out of memory → ✗), both cheap now.
+--
+-- Results (✓ holds judgmentally, ✗ fails, ? no verdict):
+--
+--   check                        IU  IUFlat
+--   0. Regularity
+--     reg-transp-ℕ               ✓   ✓
+--     reg-transp-IU              ✗   ✓
+--     reg-hcomp-ℕ                ✗   ✗
+--     reg-hcomp-IU               ✗   ✗
+--     encode-El'                 ✓   ✓
+--     encode-Π-closed-dom        ✓   ✓
+--     encode-Π-path              ✓   ✓
+--     decodeEncode-El'-refl      ✓   ✓
+--     decodeEncode-Π-path        ✓   ✓
+--     decodeEncode-neutral       ✗   ✗
+--   1. sqFillIU on squares with Π' corners
+--     exp1-degen-isΠ             ✓   ✓
+--     exp1-degen-naive           ✗   ✗
+--     exp1-CC-isΠ                ✓   ✓
+--     exp1-CC-dom                ✓   ✓
+--     exp1-CC-cod                ✓   ✓
+--     exp1-CN-isΠ                ✓   ✓
+--     exp1-CN-dom                ✓   ✓
+--     exp1-CN-cod                ✗   ✗
+--     exp1-CN-shape-edge         ✗   ✓
+--     exp1-CN-shape-naive        ✗   ✓
+--     exp1-CN-naive-is-call      ✗   ✗
+--     exp1-NC-isΠ                ✓   ✓
+--     exp1-NC-dom                ✗   ✗
+--     exp1-NC-cod                ✓   ✓
+--     exp1-NN-isΠ                ✓   ✓
+--     exp1-NN-dom                ✗   ✗
+--     exp1-NN-naive-all          ✗   ✗
+--     exp1-all-isΠ               ✓   ✓
+--     exp1-NE-isΠ                ✗   ✗
+--   2. sqFillIU on a constant square
+--     exp2-ℕ'-const              ✓   ✓
+--     exp2-IU'-const             ✓   ✓
+--     exp2-El'-isEl'             ✓   ✓
+--     exp2-El'-const             ✗   ✗
+--     exp2-Π-closed-const        ✓   ✓
+--     exp2-Π-neutral-isΠ         ✓   ✓
+--     exp2-Π-neutral-const       ✗   ✗
+--     exp2-Π-closed-dom-dom      ✓   ✓
+--     exp2-Π-closed-dom-cod      ✗   ✗
+--     exp2-neutral-const         ✗   ✗
+--   3. hcomp {IU} with Π'-headed walls and base
+--     exp3-all-isΠ               ✓   ✓
+--     exp3-closed-const          ✓   ✓
+--     exp3-fixed-dom-isΠ         ✓   ✓
+--     exp3-fixed-dom-naive       ✗   ✗
+--     exp3-var-dom-isΠ           ✓   ✓
+--     exp3-closed-dom-isΠ        ✓   ✓
+--     exp3-closed-dom-dom        ✓   ✓
+--     exp3-closed-dom-naive      ✗   ✓
+--     exp3-nest-neutral-isΠ      ✓   ✓
+--     exp3-nest-neutral-cod-isΠ  ✓   ✓
+--     exp3-nest-closed-isΠ       ✓   ✓
+--     exp3-nest-closed-cod-isΠ   ✓   ✓
+--     exp3-nest-closed-dom       ✓   ✓
+--     exp3-nest-closed-cod-dom   ✓   ✓
+--     exp3-nest-closed-leaf      ✗   ✓
+--     exp3-nest-closed-naive     ✗   ✓
+--   4. El (hcomp {IU} …)
+--     exp4-neutral-stuck         ✓   ✓
+--     exp4-mixed-ℕ               ✗   ✗
+--     exp4-fixed-dom-naive       ✗   ✗
+--     exp4-closed-dom-naive      ✗   ✓
+--   5. hcomp {IU} on Π'-headed walls = hcomp on the argument telescope
+--     exp5-one-push              ✓   ✓
+--     exp5-two-push              ✓   ✓
+--     exp5-two-dom               ✓   ✓
+--     exp5-two-cod               ✓   ✓
+--     exp5-all-push              ✓   ✓
+--     exp5-control               ✗   ✗
+--   6. moved: the IUFlat column to IUShape.agda; the IU column is in
+--      Archive/IUParamEdgeExperiments.agda
+--
+-- Methods: refl / tt checks rather than reading normal forms (which can be
+-- megabytes).  Do not normalise at *postulated* interval points
+-- (postulate 𝕚 : I): the face (𝕚 = i0) never becomes a substitution, so no
+-- hcomp reduces, not even exp3-closed 𝕚.
+
+open import Helper
+open import Agda.Builtin.Nat renaming (Nat to ℕ)
+open import Agda.Builtin.Sigma
+open import SqFillDef
+open import SqFillWGeneral using (SqFillΣW)
+open import SqFillSigma using (SqFillΣFrom; SqFillSigma)
+open import IU
+
+module Archive.IUExperiments where
+  -- the universe at level 1, without data-type parameters
+  open L1
+
+  IU₀ : Type
+  IU₀ = L0.IU
+
+
+
+  ℕ→ℕ : IU
+  ℕ→ℕ = Π' ℕ' (λ _ → ℕ')
+
+  postulate
+    A A'  : IU
+    B B'  : El A → IU
+    pB    : B ≡ B'                    -- neutral path between codomains
+    pA    : A ≡ A'                    -- neutral path between domains
+    C     : (i : I) → El (pA i) → IU  -- codomain line over pA
+    B₀ B₁ : ℕ → IU                    -- neutral codomains over a closed domain
+    pBℕ   : B₀ ≡ B₁
+    D     : El A → IU                 -- for two nested Π'
+    E₀ E₁ : (x : El A) → El (D x) → IU
+    pE    : E₀ ≡ E₁
+    F₀ F₁ : ℕ → ℕ → IU
+    pF    : F₀ ≡ F₁
+    X Y Z : IU
+    p     : X ≡ Y
+    q     : Y ≡ Z
+    r     : ℕ' ≡ Y                    -- neutral path out of a constructor
+    a₀    : IU₀                       -- neutral code of the previous level
+    n     : ℕ
+    -- the four edges of a general square, all Π'-headed (experiment 1)
+    a₀₀ a₀₁ a₁₀ a₁₁ : IU                 -- neutral domains
+    al : a₀₀ ≡ a₀₁
+    ar : a₁₀ ≡ a₁₁
+    au : a₀₀ ≡ a₁₀
+    ad : a₀₁ ≡ a₁₁
+    b₀₀ b₀₁ b₁₀ b₁₁ : ℕ → IU             -- neutral codomains over ℕ'
+    bl : b₀₀ ≡ b₀₁
+    br : b₁₀ ≡ b₁₁
+    bu : b₀₀ ≡ b₁₀
+    bd : b₀₁ ≡ b₁₁
+
+  -- isΠ comes from the tower (the edge rules)
+
+  isEl' : IU → Type
+  isEl' (El' _) = ⊤
+  isEl' _       = ⊥
+
+  -- domain / codomain of a code, to split a check on a Π' in two
+  dom : IU → IU
+  dom (Π' a _) = a
+  dom _        = ℕ'
+
+  cod : (c : IU) → El (dom c) → IU
+  cod (Π' _ b) = b
+  cod _        = λ _ → ℕ'
+
+  -- the argument telescope of Π' and Σ' (Tel comes from the tower)
+  ΠT : Tel → IU
+  ΠT t = Π' (t .fst) (t .snd)
+
+  postulate
+    c₀₀ : El a₀₀ → IU                    -- neutral codomains over the neutral domains
+    c₀₁ : El a₀₁ → IU
+    c₁₀ : El a₁₀ → IU
+    c₁₁ : El a₁₁ → IU
+    cl : PathP (λ j → El (al j) → IU) c₀₀ c₀₁
+    cr : PathP (λ j → El (ar j) → IU) c₁₀ c₁₁
+    cu : PathP (λ i → El (au i) → IU) c₀₀ c₁₀
+    cd : PathP (λ i → El (ad i) → IU) c₀₁ c₁₁
+
+
+  ----------------------------------------------------------------------
+  -- 0. Regularity
+  -- Does transp / hcomp along a constant line or system reduce to the
+  -- identity?  And do the edge rules compute: at each point of an edge,
+  -- encodeC reads the arguments off, and decodeEncodeC (the wall of the outer
+  -- hcomp) is η, with the head carried along the edge by subst-filler?
+  --
+  -- Regularity is as in the J towers: transpIU is stuck on neutrals with
+  -- parameters (t), and hcomp with a constant system never reduces on a
+  -- neutral base (a).  The edge rules compute: encodeEl / encodeΠ along refl
+  -- give the arguments, along a Π'-line the line of arguments (no (c)), and
+  -- decodeEncodeΠ along a Π'-line or refl is refl, so the walls are constant.
+  -- On a neutral edge they are stuck, as the J's were.
+  ----------------------------------------------------------------------
+
+  reg-transp-ℕ : transp (λ _ → ℕ) i0 n ≡ n
+  reg-transp-ℕ = refl
+
+  reg-transp-IU : transp (λ _ → IU) i0 A ≡ A
+  reg-transp-IU = refl
+
+  -- reg-hcomp-ℕ : (i : I) → hcomp {A = ℕ} (λ k → λ { (i = i0) → n ; (i = i1) → n }) n ≡ n
+  -- reg-hcomp-ℕ i = refl
+  --   ✗  hcomp (λ { k (i = i0) → n ; k (i = i1) → n }) n  ≠  n   (a)
+
+  -- reg-hcomp-IU : (i : I) → hcomp {A = IU} (λ k → λ { (i = i0) → A ; (i = i1) → A }) A ≡ A
+  -- reg-hcomp-IU i = refl
+  --   ✗  hcomp (λ { k (i = i0) → A ; k (i = i1) → A }) A  ≠  A   (a)
+
+  encode-El' : (j : I) → encodeEl (El' a₀) (subst-filler isEl (refl {x = El' a₀}) tt j) ≡ a₀
+  encode-El' j = refl
+
+  encode-Π-closed-dom : (j : I) → encodeΠ (Π' ℕ' B₀) (subst-filler isΠ (refl {x = Π' ℕ' B₀}) tt j) ≡ (ℕ' , B₀)
+  encode-Π-closed-dom j = refl
+
+  encode-Π-path : (j : I) → encodeΠ (Π' (al j) (cl j)) (subst-filler isΠ (λ j → Π' (al j) (cl j)) tt j) ≡ (al j , cl j)
+  encode-Π-path j = refl
+
+  decodeEncode-El'-refl : (k j : I) → decodeEncodeEl (El' a₀) (subst-filler isEl (refl {x = El' a₀}) tt j) k ≡ El' a₀
+  decodeEncode-El'-refl k j = refl
+
+  decodeEncode-Π-path : (k j : I) → decodeEncodeΠ (Π' (al j) (cl j)) (subst-filler isΠ (λ j → Π' (al j) (cl j)) tt j) k ≡ Π' (al j) (cl j)
+  decodeEncode-Π-path k j = refl
+
+  -- -- a neutral edge between Π' corners: is the wall constant?
+  -- decodeEncode-neutral : (e : ℕ→ℕ ≡ ℕ→ℕ) (k j : I) → decodeEncodeΠ (e j) (subst-filler isΠ e tt j) k ≡ e j
+  -- decodeEncode-neutral e k j = refl
+  --   ✗  decodeEncodeΠ (e j) (subst-filler isΠ e tt j) k  ≠  e j:  on a neutral
+  --      edge, decodeEncodeΠ is stuck on e j (and the witness on the transport)
+
+  ----------------------------------------------------------------------
+  -- Experiment 1. sqFillIU on squares with Π' corners
+  -- Sorted from most to least closed: a degenerate square; four independent
+  -- Π'-headed edges with domain and codomain each closed (C) or neutral (N),
+  -- domain first; neutral edges that are not Π'-headed (NE).  Does the filler
+  -- start with Π', and are its domain and codomain the naive ones, i.e. what
+  -- SqFillΣW gives on the argument square, without encodeΠ and the outer
+  -- hcomp?
+  --
+  --            head   domain             codomain
+  --     degen  Π'     stuck corner (b)   –
+  --     CC     Π'     naive              naive
+  --     CN     Π'     naive              outer hcomp (a)
+  --     NC     Π'     outer hcomp (a)    naive
+  --     NN     Π'     outer hcomp (a)    (over the domain)
+  --     NE     hcomp  –                  –
+  -- Same verdicts as with J, different reasons.  The arguments handed to the
+  -- recursive call are now exactly the naive ones (fst (encodeΠ (l j) …) = al j), and
+  -- the walls of the outer hcomp are constant.  What is left of a neutral
+  -- component is that outer hcomp with a constant system: (a), plus (t) with
+  -- parameters.  In CN the naive codomain is itself a constant-wall hcomp
+  -- (SqFillΣW's comp), so it is two layers against one (exp1-CN-shape-*).
+  -- Regularity for hcomp would make NC/NN/CN naive.  The degenerate
+  -- square still needs the recursive call on the neutral corner A (b).
+  -- For every code, not only Π', see experiment 6 (IUShape.agda).
+  ----------------------------------------------------------------------
+
+  -- degenerate: u = d = refl and l = r, so the naive filler has a closed
+  -- form,  Π' A (pB j)  (neutral domain A, neutral codomain line pB)
+  exp1-degen : (i j : I) → IU
+  exp1-degen i j =
+    sqFillIU {Π' A B} {Π' A B'} (λ j → Π' A (pB j))
+             {Π' A B} {Π' A B'} (λ j → Π' A (pB j))
+             refl refl i j
+
+  -- CC: closed domain ℕ', closed codomain λ _ → ℕ'  (closed edges are refl)
+  exp1-CC : (i j : I) → IU
+  exp1-CC i j = sqFillIU (λ _ → ℕ→ℕ) (λ _ → ℕ→ℕ) (λ _ → ℕ→ℕ) (λ _ → ℕ→ℕ) i j
+
+  -- CN: closed domain ℕ', neutral codomains
+  exp1-CN : (i j : I) → IU
+  exp1-CN i j = sqFillIU (λ j → Π' ℕ' (bl j)) (λ j → Π' ℕ' (br j)) (λ i → Π' ℕ' (bu i)) (λ i → Π' ℕ' (bd i)) i j
+
+  -- NC: neutral domains, closed codomain λ _ → ℕ'
+  exp1-NC : (i j : I) → IU
+  exp1-NC i j = sqFillIU (λ j → Π' (al j) (λ _ → ℕ')) (λ j → Π' (ar j) (λ _ → ℕ'))
+                         (λ i → Π' (au i) (λ _ → ℕ')) (λ i → Π' (ad i) (λ _ → ℕ')) i j
+
+  -- NN: neutral domains (as in NC) and neutral codomains over them
+  exp1-NN : (i j : I) → IU
+  exp1-NN i j = sqFillIU (λ j → Π' (al j) (cl j)) (λ j → Π' (ar j) (cr j))
+                         (λ i → Π' (au i) (cu i)) (λ i → Π' (ad i) (cd i)) i j
+
+  -- neutral edges (not Π'-headed) between closed corners: the corners pick
+  -- the Π' case of sqFillIU
+  postulate
+    el er eu ed : ℕ→ℕ ≡ ℕ→ℕ
+
+  exp1-NE : (i j : I) → IU
+  exp1-NE i j = sqFillIU el er eu ed i j
+
+  -- the naive fillers (domains:  sqFillIU on the domain edges)
+  exp1-CN-naive : (i j : I) → Tel
+  exp1-CN-naive i j = SqFillΣW IU El IU sqFillIU (λ _ → sqFillIU)
+    (λ j → (ℕ' , bl j)) (λ j → (ℕ' , br j)) (λ i → (ℕ' , bu i)) (λ i → (ℕ' , bd i)) i j
+
+  exp1-NN-naive : (i j : I) → Tel
+  exp1-NN-naive i j = SqFillΣW IU El IU sqFillIU (λ _ → sqFillIU)
+    (λ j → (al j , cl j)) (λ j → (ar j , cr j)) (λ i → (au i , cu i)) (λ i → (ad i , cd i)) i j
+
+  exp1-degen-isΠ : (i j : I) → isΠ (exp1-degen i j)
+  exp1-degen-isΠ i j = tt
+
+  -- exp1-degen-naive : (i j : I) → exp1-degen i j ≡ Π' A (pB j)
+  -- exp1-degen-naive i j = refl
+  --   ✗  domain is  hcomp (constant walls A) (sqFillIU {A} refl refl refl refl i j):
+  --      the recursive call is on refl edges now, but stuck on the neutral corner A (b);
+  --      then (a)
+
+  exp1-CC-isΠ : (i j : I) → isΠ (exp1-CC i j)
+  exp1-CC-isΠ i j = tt
+
+  exp1-CC-dom : (i j : I) → dom (exp1-CC i j) ≡ ℕ'
+  exp1-CC-dom i j = refl
+
+  exp1-CC-cod : (i j : I) (x : ℕ) → cod (exp1-CC i j) x ≡ ℕ'
+  exp1-CC-cod i j x = refl
+
+  exp1-CN-isΠ : (i j : I) → isΠ (exp1-CN i j)
+  exp1-CN-isΠ i j = tt
+
+  exp1-CN-dom : (i j : I) → dom (exp1-CN i j) ≡ ℕ'
+  exp1-CN-dom i j = refl
+
+  -- exp1-CN-cod : (i j : I) (x : ℕ) → cod (exp1-CN i j) x ≡ exp1-CN-naive i j .snd x
+  -- exp1-CN-cod i j x = refl
+  --   ✗  the edge codomain is the naive one inside one more hcomp with constant
+  --      walls  bl j x , br j x , bu i x , bd i x  (exp1-CN-shape-edge): the outer hcomp
+  --      of sqFillIU, pushed into Π'.  The naive codomain is itself such an hcomp
+  --      around  sqFillIU (bl · x) …  (exp1-CN-shape-naive): SqFillΣW's own comp,
+  --      whose walls become constant over the closed domain.  Two constant-wall
+  --      layers against one, around the same call stuck on the corner b₀₀ x (b):
+  --      only (a).  An hcomp unit law would remove both layers
+
+  -- the shape of the CN codomain: the outer hcomp of sqFillIU, pushed into Π',
+  -- with constant walls (edge rules), around the naive codomain
+  exp1-CN-shape-edge : (i j : I) (x : ℕ) → cod (exp1-CN i j) x
+    ≡ hcomp (λ k → λ { (i = i0) → bl j x ; (i = i1) → br j x ; (j = i0) → bu i x ; (j = i1) → bd i x })
+            (exp1-CN-naive i j .snd x)
+  exp1-CN-shape-edge i j x = refl
+
+  -- the naive codomain: SqFillΣW's own comp in the codomain, whose walls
+  -- (LemmaL/R/U/D) become constant, around the recursive call at x
+  exp1-CN-shape-naive : (i j : I) (x : ℕ) → exp1-CN-naive i j .snd x
+    ≡ hcomp (λ k → λ { (i = i0) → bl j x ; (i = i1) → br j x ; (j = i0) → bu i x ; (j = i1) → bd i x })
+            (sqFillIU (λ j → bl j x) (λ j → br j x) (λ i → bu i x) (λ i → bd i x) i j)
+  exp1-CN-shape-naive i j x = refl
+
+  -- exp1-CN-naive-is-call : (i j : I) (x : ℕ) → exp1-CN-naive i j .snd x
+  --   ≡ sqFillIU (λ j → bl j x) (λ j → br j x) (λ i → bu i x) (λ i → bd i x) i j
+  -- exp1-CN-naive-is-call i j x = refl
+  --   ✗  SqFillΣW's comp in the codomain does not vanish: its walls are constant
+  --      (exp1-CN-shape-naive) but hcomp with a constant system does not reduce (a)
+
+  exp1-NC-isΠ : (i j : I) → isΠ (exp1-NC i j)
+  exp1-NC-isΠ i j = tt
+
+  -- exp1-NC-dom : (i j : I) → dom (exp1-NC i j) ≡ sqFillIU al ar au ad i j
+  -- exp1-NC-dom i j = refl
+  --   ✗  hcomp (walls Π' (al j) _ , constant) (sqFillIU (λ j → fst (encodeΠ (l j) …)) …),
+  --      and  fst (encodeΠ (l j) …)  is  al j:  the base is the naive call;
+  --      only the outer hcomp with constant walls is left (a)
+
+  exp1-NC-cod : (i j : I) (x : El (dom (exp1-NC i j))) → cod (exp1-NC i j) x ≡ ℕ'
+  exp1-NC-cod i j x = refl
+
+  exp1-NN-isΠ : (i j : I) → isΠ (exp1-NN i j)
+  exp1-NN-isΠ i j = tt
+
+  -- exp1-NN-dom : (i j : I) → dom (exp1-NN i j) ≡ sqFillIU al ar au ad i j
+  -- exp1-NN-dom i j = refl
+  --   ✗  as exp1-NC-dom:  (a)
+
+  -- -- the codomains live over different domains, so compare the whole code
+  -- exp1-NN-naive-all : (i j : I) → exp1-NN i j ≡ ΠT (exp1-NN-naive i j)
+  -- exp1-NN-naive-all i j = refl
+  --   ✗  same residual as exp1-NN-dom (the domain fails first)
+
+  -- every square with Π'-headed edges (CC–NN are instances of this)
+  exp1-all-isΠ : {x₀₀ x₀₁ x₁₀ x₁₁ : IU} {y₀₀ : El x₀₀ → IU} {y₀₁ : El x₀₁ → IU}
+                 {y₁₀ : El x₁₀ → IU} {y₁₁ : El x₁₁ → IU}
+    → (xl : x₀₀ ≡ x₀₁) (yl : PathP (λ j → El (xl j) → IU) y₀₀ y₀₁)
+    → (xr : x₁₀ ≡ x₁₁) (yr : PathP (λ j → El (xr j) → IU) y₁₀ y₁₁)
+    → (xu : x₀₀ ≡ x₁₀) (yu : PathP (λ i → El (xu i) → IU) y₀₀ y₁₀)
+    → (xd : x₀₁ ≡ x₁₁) (yd : PathP (λ i → El (xd i) → IU) y₀₁ y₁₁)
+    → (i j : I) → isΠ (sqFillIU (λ j → Π' (xl j) (yl j)) (λ j → Π' (xr j) (yr j))
+                                (λ i → Π' (xu i) (yu i)) (λ i → Π' (xd i) (yd i)) i j)
+  exp1-all-isΠ xl yl xr yr xu yu xd yd i j = tt
+
+  -- exp1-NE-isΠ : (i j : I) → isΠ (exp1-NE i j)
+  -- exp1-NE-isΠ i j = tt
+  --   ✗  the head is  hcomp {IU} …:  the walls  decodeEncodeΠ (el j) (subst-filler isΠ el tt j) k
+  --      are stuck on the neutral edge, and end (k = i1) in  el j,  so the hcomp is
+  --      not pushed into Π'.  No filler can be Π'-headed here: at i = i0 it must be  el j
+
+  ----------------------------------------------------------------------
+  -- Experiment 2. sqFillIU on a constant square
+  -- Constant, or a transport?
+  --
+  -- Nullary codes and closed Π': constant.  Neutral arguments (El' a₀, Π' A B,
+  -- closed domain with neutral codomain): the head survives, the recursive
+  -- call on refl edges is stuck on the neutral corner (b), inside an outer
+  -- hcomp with constant walls (a), plus (t) with parameters.
+  ----------------------------------------------------------------------
+
+  exp2-ℕ' : (i j : I) → IU
+  exp2-ℕ' i j = sqFillIU {ℕ'} refl refl refl refl i j
+
+  exp2-IU' : (i j : I) → IU
+  exp2-IU' i j = sqFillIU {IU'} refl refl refl refl i j
+
+  exp2-El' : (i j : I) → IU
+  exp2-El' i j = sqFillIU {El' a₀} refl refl refl refl i j
+
+  exp2-Π-closed : (i j : I) → IU
+  exp2-Π-closed i j = sqFillIU {ℕ→ℕ} refl refl refl refl i j
+
+  exp2-Π-neutral : (i j : I) → IU
+  exp2-Π-neutral i j = sqFillIU {Π' A B} refl refl refl refl i j
+
+  exp2-Π-closed-dom : (i j : I) → IU
+  exp2-Π-closed-dom i j = sqFillIU {Π' ℕ' B₀} refl refl refl refl i j
+
+  -- fully neutral corner
+  exp2-neutral : (i j : I) → IU
+  exp2-neutral i j = sqFillIU {X} refl refl refl refl i j
+
+  exp2-ℕ'-const : (i j : I) → exp2-ℕ' i j ≡ ℕ'
+  exp2-ℕ'-const i j = refl
+
+  exp2-IU'-const : (i j : I) → exp2-IU' i j ≡ IU'
+  exp2-IU'-const i j = refl
+
+  exp2-El'-isEl' : (i j : I) → isEl' (exp2-El' i j)
+  exp2-El'-isEl' i j = tt
+
+  -- exp2-El'-const : (i j : I) → exp2-El' i j ≡ El' a₀
+  -- exp2-El'-const i j = refl
+  --   ✗  El'-0 pushed:  hcomp (constant walls El' a₀) (sqFillIU₀ (λ j → encodeEl (El' a₀) …) … i j),
+  --      the encoded edges are refl, but the level-0 sqFillIU is stuck on the neutral corner a₀ (b);
+  --      then (a)
+
+  exp2-Π-closed-const : (i j : I) → exp2-Π-closed i j ≡ ℕ→ℕ
+  exp2-Π-closed-const i j = refl
+
+  exp2-Π-neutral-isΠ : (i j : I) → isΠ (exp2-Π-neutral i j)
+  exp2-Π-neutral-isΠ i j = tt
+
+  -- exp2-Π-neutral-const : (i j : I) → exp2-Π-neutral i j ≡ Π' A B
+  -- exp2-Π-neutral-const i j = refl
+  --   ✗  domain is  hcomp (constant walls) (sqFillIU {A} refl … i j):
+  --      stuck on the neutral corner A (b), then (a)
+
+  exp2-Π-closed-dom-dom : (i j : I) → dom (exp2-Π-closed-dom i j) ≡ ℕ'
+  exp2-Π-closed-dom-dom i j = refl
+
+  -- exp2-Π-closed-dom-cod : (i j : I) (x : ℕ) → cod (exp2-Π-closed-dom i j) x ≡ B₀ x
+  -- exp2-Π-closed-dom-cod i j x = refl
+  --   ✗  the SqFillΣW codomain, built from sqFillIU on the neutral corner B₀ _ (b),
+  --      inside the outer hcomp with constant walls (a)
+
+  -- exp2-neutral-const : (i j : I) → exp2-neutral i j ≡ X
+  -- exp2-neutral-const i j = refl
+  --   ✗  sqFillIU (λ _ → X) (λ _ → X) (λ _ → X) (λ _ → X) i j  ≠  X:
+  --      sqFillIU does not fire, its case split on X is stuck   (b)
+
+  ----------------------------------------------------------------------
+  -- Experiment 3. hcomp {IU} with Π'-headed walls and base
+  -- Does Agda push the hcomp into the arguments of Π'?  "naive" means
+  -- Π' a (λ x → hcomp … (b x)), with no transports in between.
+  --
+  -- Unchanged: hcomp {IU} does not involve sqFillIU or the edge rules.
+  -- Pushed into Π' for every face formula and system (exp3-all-isΠ);
+  -- naive with closed domains without parameters; (t) wrappers with
+  -- parameters; a neutral domain becomes  hcomp (…) A  (a).
+  ----------------------------------------------------------------------
+
+  exp3-closed : (i : I) → IU
+  exp3-closed i = hcomp (λ k → λ { (i = i0) → ℕ→ℕ ; (i = i1) → ℕ→ℕ }) ℕ→ℕ
+
+  -- neutral domain fixed, codomain varies
+  exp3-fixed-dom : (i : I) → IU
+  exp3-fixed-dom i = hcomp (λ k → λ { (i = i0) → Π' A (pB k) ; (i = i1) → Π' A B }) (Π' A B)
+
+  -- domain varies too: heterogeneous comp in the codomain
+  exp3-var-dom : (i : I) → IU
+  exp3-var-dom i = hcomp (λ k → λ { (i = i0) → Π' (pA k) (C k) ; (i = i1) → Π' A (C i0) }) (Π' A (C i0))
+
+  -- closed domain, codomain varies
+  exp3-closed-dom : (i : I) → IU
+  exp3-closed-dom i = hcomp (λ k → λ { (i = i0) → Π' ℕ' (pBℕ k) ; (i = i1) → Π' ℕ' B₀ }) (Π' ℕ' B₀)
+
+  -- two nested Π', only the innermost codomain varies; neutral domains
+  exp3-nest-neutral : (i : I) → IU
+  exp3-nest-neutral i =
+    hcomp (λ k → λ { (i = i0) → Π' A (λ x → Π' (D x) (λ y → pE k x y))
+                   ; (i = i1) → Π' A (λ x → Π' (D x) (λ y → pE k x y)) })
+          (Π' A (λ x → Π' (D x) (λ y → E₀ x y)))
+
+  -- two nested Π', closed domains
+  exp3-nest-closed : (i : I) → IU
+  exp3-nest-closed i =
+    hcomp (λ k → λ { (i = i0) → Π' ℕ' (λ x → Π' ℕ' (λ y → pF k x y))
+                   ; (i = i1) → Π' ℕ' (λ x → Π' ℕ' (λ y → pF k x y)) })
+          (Π' ℕ' (λ x → Π' ℕ' (λ y → F₀ x y)))
+
+  -- every hcomp with Π'-headed walls and base, any face formula
+  exp3-all-isΠ : (φ : I) (w : I → Partial φ Tel) (w₀ : Tel [ φ ↦ w i0 ])
+    → isΠ (hcomp (λ k o → ΠT (w k o)) (ΠT (outS w₀)))
+  exp3-all-isΠ φ w w₀ = tt
+
+  exp3-closed-const : (i : I) → exp3-closed i ≡ ℕ→ℕ
+  exp3-closed-const i = refl
+
+  exp3-fixed-dom-isΠ : (i : I) → isΠ (exp3-fixed-dom i)
+  exp3-fixed-dom-isΠ i = tt
+
+  -- exp3-fixed-dom-naive : (i : I)
+  --   → exp3-fixed-dom i ≡ Π' A (λ x → hcomp (λ k → λ { (i = i0) → pB k x ; (i = i1) → B x }) (B x))
+  -- exp3-fixed-dom-naive i = refl
+  --   ✗  domain is  hcomp (λ k o → transp (λ _ → IU) k (Π'-0 …)) A  ≠  A   (a)
+
+  exp3-var-dom-isΠ : (i : I) → isΠ (exp3-var-dom i)
+  exp3-var-dom-isΠ i = tt
+
+  exp3-closed-dom-isΠ : (i : I) → isΠ (exp3-closed-dom i)
+  exp3-closed-dom-isΠ i = tt
+
+  exp3-closed-dom-dom : (i : I) → dom (exp3-closed-dom i) ≡ ℕ'
+  exp3-closed-dom-dom i = refl
+
+  exp3-closed-dom-naive : (i : I)
+    → exp3-closed-dom i ≡ Π' ℕ' (λ x → hcomp (λ k → λ { (i = i0) → pBℕ k x ; (i = i1) → B₀ x }) (B₀ x))
+  exp3-closed-dom-naive i = refl
+
+  exp3-nest-neutral-isΠ : (i : I) → isΠ (exp3-nest-neutral i)
+  exp3-nest-neutral-isΠ i = tt
+
+  exp3-nest-neutral-cod-isΠ : (i : I) (x : El (dom (exp3-nest-neutral i))) → isΠ (cod (exp3-nest-neutral i) x)
+  exp3-nest-neutral-cod-isΠ i x = tt
+
+  exp3-nest-closed-isΠ : (i : I) → isΠ (exp3-nest-closed i)
+  exp3-nest-closed-isΠ i = tt
+
+  exp3-nest-closed-cod-isΠ : (i : I) (x : ℕ) → isΠ (cod (exp3-nest-closed i) x)
+  exp3-nest-closed-cod-isΠ i x = tt
+
+  exp3-nest-closed-dom : (i : I) → dom (exp3-nest-closed i) ≡ ℕ'
+  exp3-nest-closed-dom i = refl
+
+  exp3-nest-closed-cod-dom : (i : I) (x : ℕ) → dom (cod (exp3-nest-closed i) x) ≡ ℕ'
+  exp3-nest-closed-cod-dom i x = refl
+
+  exp3-nest-closed-leaf : (i : I) (x y : ℕ)
+    → cod (cod (exp3-nest-closed i) x) y ≡ hcomp (λ k → λ { (i = i0) → pF k x y ; (i = i1) → pF k x y }) (F₀ x y)
+  exp3-nest-closed-leaf i x y = refl
+
+  exp3-nest-closed-naive : (i : I)
+    → exp3-nest-closed i ≡ Π' ℕ' (λ x → Π' ℕ' (λ y → hcomp (λ k → λ { (i = i0) → pF k x y ; (i = i1) → pF k x y }) (F₀ x y)))
+  exp3-nest-closed-naive i = refl
+
+  ----------------------------------------------------------------------
+  -- Experiment 4. El (hcomp {IU} …)
+  -- Reduces, or stuck on neutral terms?
+  --
+  -- Unchanged: stuck as soon as the base or a wall is neutral; with
+  -- Π'-headed walls and base, El computes to a Π-type, naive exactly when
+  -- experiment 3 is.
+  ----------------------------------------------------------------------
+
+  -- neutral base and walls
+  exp4-neutral : (i : I) → Type
+  exp4-neutral i = El (hcomp (λ k → λ { (i = i0) → X ; (i = i1) → q k }) (p i))
+
+  -- constructor base, one neutral wall
+  exp4-mixed : (i : I) → Type
+  exp4-mixed i = El (hcomp (λ k → λ { (i = i0) → ℕ' ; (i = i1) → r k }) ℕ')
+
+  -- Π'-headed walls and base (experiment 3)
+  exp4-fixed-dom : (i : I) → Type
+  exp4-fixed-dom i = El (exp3-fixed-dom i)
+
+  exp4-closed-dom : (i : I) → Type
+  exp4-closed-dom i = El (exp3-closed-dom i)
+
+  -- the normal form is literally  El (hcomp …)
+  exp4-neutral-stuck : (i : I) → exp4-neutral i ≡ El (hcomp (λ k → λ { (i = i0) → X ; (i = i1) → q k }) (p i))
+  exp4-neutral-stuck i = refl
+
+  -- exp4-mixed-ℕ : (i : I) → exp4-mixed i ≡ ℕ
+  -- exp4-mixed-ℕ i = refl
+  --   ✗  El (hcomp (λ k → … ℕ' … r k …) ℕ')  ≠  ℕ: the neutral wall r k is not
+  --      constructor-headed, so the hcomp is not pushed
+
+  -- exp4-fixed-dom-naive : (i : I)
+  --   → exp4-fixed-dom i ≡ ((x : El A) → El (hcomp (λ k → λ { (i = i0) → pB k x ; (i = i1) → B x }) (B x)))
+  -- exp4-fixed-dom-naive i = refl
+  --   ✗  domain as in exp3-fixed-dom-naive   (a)
+
+  exp4-closed-dom-naive : (i : I)
+    → exp4-closed-dom i ≡ ((x : ℕ) → El (hcomp (λ k → λ { (i = i0) → pBℕ k x ; (i = i1) → B₀ x }) (B₀ x)))
+  exp4-closed-dom-naive i = refl
+
+  ----------------------------------------------------------------------
+  -- Experiment 5. hcomp {IU} on Π'-headed walls = hcomp on the argument telescope
+  -- Is the push of experiment 3 exactly the hcomp on the arguments (A , B)
+  -- in  Σ IU (λ X → El X → IU), with nothing extra?  Neutral domain lines,
+  -- codomain lines over them, one face or two different faces.
+  --
+  -- Unchanged: yes, judgmentally, in both towers (exp5-all-push).
+  ----------------------------------------------------------------------
+
+  postulate
+    A''  : IU
+    qA   : A ≡ A''                          -- second neutral domain line
+    C''  : El A'' → IU
+    qC   : PathP (λ k → El (qA k) → IU) (C i0) C''
+
+  -- one face
+  exp5-one : (i : I) → IU
+  exp5-one i = hcomp (λ k → λ { (i = i0) → Π' (pA k) (C k) }) (Π' A (C i0))
+
+  exp5-one-tel : (i : I) → Tel
+  exp5-one-tel i = hcomp {A = Tel} (λ k → λ { (i = i0) → (pA k , C k) }) (A , C i0)
+
+  -- two faces with different lines
+  exp5-two : (i : I) → IU
+  exp5-two i = hcomp (λ k → λ { (i = i0) → Π' (pA k) (C k) ; (i = i1) → Π' (qA k) (qC k) }) (Π' A (C i0))
+
+  exp5-two-tel : (i : I) → Tel
+  exp5-two-tel i = hcomp {A = Tel} (λ k → λ { (i = i0) → (pA k , C k) ; (i = i1) → (qA k , qC k) }) (A , C i0)
+
+  exp5-one-push : (i : I) → exp5-one i ≡ Π' (exp5-one-tel i .fst) (exp5-one-tel i .snd)
+  exp5-one-push i = refl
+
+  exp5-two-push : (i : I) → exp5-two i ≡ Π' (exp5-two-tel i .fst) (exp5-two-tel i .snd)
+  exp5-two-push i = refl
+
+  exp5-two-dom : (i : I) → dom (exp5-two i) ≡ exp5-two-tel i .fst
+  exp5-two-dom i = refl
+
+  exp5-two-cod : (i : I) → PathP (λ _ → El (exp5-two-tel i .fst) → IU) (cod (exp5-two i)) (exp5-two-tel i .snd)
+  exp5-two-cod i = refl
+
+  -- the same for every hcomp with Π'-headed walls and base
+  exp5-all-push : (φ : I) (w : I → Partial φ Tel) (w₀ : Tel [ φ ↦ w i0 ])
+    → hcomp (λ k o → ΠT (w k o)) (ΠT (outS w₀)) ≡ ΠT (hcomp w (outS w₀))
+  exp5-all-push φ w w₀ = refl
+
+  -- exp5-control : (i : I) → exp5-two i ≡ Π' A (C i0)
+  -- exp5-control i = refl
+  --   ✗  control, fails as intended: the hcomp does not collapse to its base,
+  --      so the refl checks above are not vacuous
