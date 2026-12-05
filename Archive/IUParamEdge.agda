@@ -9,7 +9,7 @@ open import SqFillWGeneral using (SqFillΣW)
 open import SqFillSigma using (SqFillΣFrom; SqFillSigma)
 open import SqFillCoproduct using (SqFillCoproduct) renaming (_+_ to _⊎_)
 
--- The *edge rules*.  IU.agda builds sqFillIU from the encode-decode method,
+-- The *edge rules*.  Archive/IUParam.agda builds sqFillIU from the encode-decode method,
 -- with encodeIU and decodeEncodeIU defined by J, which computes only on refl.
 -- So on an edge that is a line of a head, e.g.  λ j → Π' (A j) (B j),  the
 -- arguments handed to the recursive call are the filler of  refl ∙ (A , B),
@@ -22,16 +22,11 @@ open import SqFillCoproduct using (SqFillCoproduct) renaming (_+_ to _⊎_)
 -- C the encoded edges are the lines of arguments and the walls are refl, so
 -- constant.  On a neutral edge they are stuck, as the J's were.
 --
--- The tower is that of IU.agda: IU is a data type parametrised by the previous level.
-module IUEdge where
+-- The tower is that of Archive/IUParam.agda: IU is a data type parametrised by the previous level.
+module Archive.IUParamEdge where
 
   Fam : Type₁
   Fam = Σ Type (λ A → A → Type)
-
-  -- subst, at every point of the path
-  subst-filler : ∀ {ℓa ℓb} {A : Type ℓa} {a a' : A} (B : A → Type ℓb) (p : a ≡ a') (b : B a)
-               → PathP (λ i → B (p i)) b (subst B p b)
-  subst-filler B p b = transport-filler (λ i → B (p i)) b
 
   module Step (IUElPrev : Fam)
               (sqFillIUPrev : SqFill (fst IUElPrev))
@@ -323,7 +318,7 @@ module IUEdge where
                  (λ j → encode⊎ (l j) (subst-filler is⊎ l tt j) .snd) (λ j → encode⊎ (r j) (subst-filler is⊎ r tt j) .snd)
                  (λ i → encode⊎ (u i) (subst-filler is⊎ u tt i) .snd) (λ i → encode⊎ (d i) (subst-filler is⊎ d tt i) .snd) i j)
 
-    -- the recursive call is on the corner luA k (see IU.agda)
+    -- the recursive call is on the corner luA k (see Archive/IUParam.agda)
     sqFillIU {PathP' luA lua0 lua1} {PathP' ldA lda0 lda1} l {PathP' ruA rua0 rua1} {PathP' rdA rda0 rda1} r u d i j
       = hcomp (λ where k (i = i0) → decodeEncodePathP (l j) (subst-filler isPathP l tt j) k
                        k (i = i1) → decodeEncodePathP (r j) (subst-filler isPathP r tt j) k

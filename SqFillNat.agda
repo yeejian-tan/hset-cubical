@@ -13,46 +13,46 @@ module SqFillNat where
         isZero zero = Nat
         isZero (suc _) = ⊥
 
-    NatCover : (n n' : Nat) → Type
-    NatCover zero zero = ⊤
-    NatCover (suc n) (suc n') = NatCover n n'
-    NatCover _ _ = ⊥
+    -- edge rules (cf. IU.agda): per constructor, pointwise, no J
+    isZero : Nat → Type
+    isZero zero = ⊤
+    isZero (suc _) = ⊥
 
-    reflCode : (n : Nat) → NatCover n n
-    reflCode zero = tt
-    reflCode (suc n) = reflCode n
+    decodeEncodeZero : (z : Nat) → isZero z → zero ≡ z
+    decodeEncodeZero zero _ = refl
+    decodeEncodeZero (suc _) ()
 
-    encode : (n n' : Nat) → n ≡ n' → NatCover n n'
-    encode n n' = J (λ n' _ → NatCover n n') (reflCode n)
+    isSuc : Nat → Type
+    isSuc (suc _) = ⊤
+    isSuc zero = ⊥
 
-    decode : (n n' : Nat) → NatCover n n' → n ≡ n'
-    decode zero zero tt = refl
-    decode (suc n) (suc n') c = cong suc (decode n n' c)
+    encodeSuc : (z : Nat) → isSuc z → Nat
+    encodeSuc (suc n) _ = n
+    encodeSuc zero ()
 
-    encodeDecode : (n n' : Nat) (c : NatCover n n') → encode n n' (decode n n' c) ≡ c
-    encodeDecode zero zero c = refl
-    encodeDecode (suc n) (suc n') c = encodeDecode n n' c
+    decodeSuc : Nat → Nat
+    decodeSuc n = suc n
 
-    decodeEncode : (n n' : Nat) (p : n ≡ n') → decode n n' (encode n n' p) ≡ p
-    decodeEncode zero n' = J (λ n' p → decode zero n' (encode zero n' p) ≡ p) refl
-    decodeEncode (suc n) n' = J (λ n' p → decode (suc n) n' (encode (suc n) n' p) ≡ p) (cong (cong suc) (decodeEncode n n refl))
+    decodeEncodeSuc : (z : Nat) (h : isSuc z) → decodeSuc (encodeSuc z h) ≡ z
+    decodeEncodeSuc (suc _) _ = refl
+    decodeEncodeSuc zero ()
 
 
   SqFillNat : SqFill Nat
   SqFillNat {zero} {zero} l {zero} {zero} r u d i j =
-    (hcomp (λ where k (i = i0) → decodeEncode _ _ l k j
-                    k (i = i1) → decodeEncode _ _ r k j
-                    k (j = i0) → decodeEncode _ _ u k i
-                    k (j = i1) → decodeEncode _ _ d k i) zero)
+    (hcomp (λ where k (i = i0) → decodeEncodeZero (l j) (subst-filler isZero l tt j) k
+                    k (i = i1) → decodeEncodeZero (r j) (subst-filler isZero r tt j) k
+                    k (j = i0) → decodeEncodeZero (u i) (subst-filler isZero u tt i) k
+                    k (j = i1) → decodeEncodeZero (d i) (subst-filler isZero d tt i) k) zero)
   SqFillNat {suc lu} {suc ld} l {suc ru} {suc rd} r u d i j =
-    (hcomp (λ where k (i = i0) → decodeEncode (suc lu) (suc ld) l k j
-                    k (i = i1) → decodeEncode (suc ru) (suc rd) r k j
-                    k (j = i0) → decodeEncode (suc lu) (suc ru) u k i
-                    k (j = i1) → decodeEncode (suc ld) (suc rd) d k i) (
-          suc (SqFillNat {lu} (decode lu ld (encode _ _ l))
-                              (decode ru rd (encode _ _ r))
-                              (decode lu ru (encode _ _ u))
-                              (decode ld rd (encode _ _ d)) i j)))
+    (hcomp (λ where k (i = i0) → decodeEncodeSuc (l j) (subst-filler isSuc l tt j) k
+                    k (i = i1) → decodeEncodeSuc (r j) (subst-filler isSuc r tt j) k
+                    k (j = i0) → decodeEncodeSuc (u i) (subst-filler isSuc u tt i) k
+                    k (j = i1) → decodeEncodeSuc (d i) (subst-filler isSuc d tt i) k) (
+          suc (SqFillNat {lu} (λ j → encodeSuc (l j) (subst-filler isSuc l tt j))
+                              (λ j → encodeSuc (r j) (subst-filler isSuc r tt j))
+                              (λ i → encodeSuc (u i) (subst-filler isSuc u tt i))
+                              (λ i → encodeSuc (d i) (subst-filler isSuc d tt i)) i j)))
   SqFillNat {zero} {suc _} l {_} {_} _ _ _ = ⊥-elim (zero≠suc l)
   SqFillNat {zero} {zero} _ {suc _} {_} _ u _ = ⊥-elim (zero≠suc u)
   SqFillNat {zero} {zero} _ {zero} {suc _} _ _ d = ⊥-elim (zero≠suc d)
@@ -60,4 +60,3 @@ module SqFillNat where
   SqFillNat {suc _} {suc _} _ {zero} {_} _ u _ = ⊥-elim (zero≠suc (sym u))
   SqFillNat {suc _} {suc _} _ {suc _} {zero} _ _ d = ⊥-elim (zero≠suc (sym d))
 
-  {-# BUILTIN SQFILLNAT SqFillNat #-}

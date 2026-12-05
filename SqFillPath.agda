@@ -16,7 +16,6 @@ module SqFillPath where
         isPropa≡b p q = SqFillA p q refl refl
 
 
-  {-# BUILTIN SQFILLPATH SqFillPath #-}
   -- Only one of SqFillA or SqFillB is needed. Currently we request for both an only use SqFillA.
   module _ {ℓ} (A B : Type ℓ) (a : A) (b : B) (P : A ≡ B) (SqFillA : SqFill A) where
     SqFillPathP : SqFill (PathP (λ i → P i) a b)
@@ -45,7 +44,6 @@ module SqFillPath where
             wallq : PathP (λ l → PathP (λ k → P (k ∧ ~ l)) a (transp (λ k → P (~ l ∨ ~ k)) (~ l) b)) q qa
             wallq l k = transp (λ j → P (k ∧ ~ (l ∧ j))) (~ (k ∧ l)) (q k)
 
-  {-# BUILTIN SQFILLPATHP SqFillPathP #-}
 
   -- TODO: can we request for (SqFill A ⊎ SqFill B) and have a term that adjusts?
   --   this then requires the filling to be done symmetrically wrt A and B (not too hard)

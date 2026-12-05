@@ -14,4 +14,3 @@ module SqFillUnit where
       isProp⊤ : (a b : ⊤) → a ≡ b
       isProp⊤ tt tt _ = tt
 
-  {-# BUILTIN SQFILLUNIT SqFillUnit #-}

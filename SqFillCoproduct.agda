@@ -1,10 +1,13 @@
 {-# OPTIONS --cubical=no-glue #-}
 
 open import Helper
-open import Agda.Builtin.Coproduct renaming (_⊎_ to _+_)
 open import SqFillDef
 
 module SqFillCoproduct where
+  data _+_ {ℓ ℓ'} (A : Type ℓ) (B : Type ℓ') : Type (ℓ ⊔ ℓ') where
+    inl : A → A + B
+    inr : B → A + B
+
   module _ {ℓ ℓ'} (A : Type ℓ) (SqFillA : SqFill A) (B : Type ℓ') (SqFillB : SqFill B) where
     private
       inl≠inr : (x : A) (y : B) → (inl x ≡ inr y) → ⊥*
@@ -14,42 +17,58 @@ module SqFillCoproduct where
           isLeft (inl x) = ⊤*
           isLeft (inr y) = ⊥*
 
-      Cover : (c c' : A + B) → Type (ℓ ⊔ ℓ')
-      Cover (inl x) (inl y) = Lift (ℓ ⊔ ℓ') (x ≡ y)
-      Cover (inl _) (inr _) = ⊥*
-      Cover (inr _) (inl _) = ⊥*
-      Cover (inr x) (inr y) = Lift (ℓ ⊔ ℓ') (x ≡ y)
+      -- edge rules (cf. IU.agda): per constructor, pointwise, no J
+      isInl : A + B → Type
+      isInl (inl _) = ⊤
+      isInl (inr _) = ⊥
 
-      reflCode : (c : A + B) → Cover c c
-      reflCode (inl x) = lift refl
-      reflCode (inr x) = lift refl
+      encodeInl : (z : A + B) → isInl z → A
+      encodeInl (inl x) _ = x
+      encodeInl (inr _) ()
 
-      encode : {c c' : A + B} → c ≡ c' → Cover c c'
-      encode {c = c} p = transport (λ i → Cover c (p i)) (reflCode c)
+      decodeInl : A → A + B
+      decodeInl x = inl x
 
-      decode : {c c' : A + B} → Cover c c' → (c ≡ c')
-      decode {c = inl x} {c' = inl y} (lift p) = cong inl p
-      decode {c = inr x} {c' = inr y} (lift p) = cong inr p
+      decodeEncodeInl : (z : A + B) (h : isInl z) → decodeInl (encodeInl z h) ≡ z
+      decodeEncodeInl (inl _) _ = refl
+      decodeEncodeInl (inr _) ()
 
-      decodeEncode : {c c' : A + B} (p : c ≡ c') → decode (encode p) ≡ p
-      decodeEncode {c = inl x} = J (λ c' p → decode (encode p) ≡ p) (cong (cong inl) (transportRefl refl))
-      decodeEncode {c = inr x} = J (λ c' p → decode (encode p) ≡ p) (cong (cong inr) (transportRefl refl))
+      isInr : A + B → Type
+      isInr (inr _) = ⊤
+      isInr (inl _) = ⊥
+
+      encodeInr : (z : A + B) → isInr z → B
+      encodeInr (inr x) _ = x
+      encodeInr (inl _) ()
+
+      decodeInr : B → A + B
+      decodeInr x = inr x
+
+      decodeEncodeInr : (z : A + B) (h : isInr z) → decodeInr (encodeInr z h) ≡ z
+      decodeEncodeInr (inr _) _ = refl
+      decodeEncodeInr (inl _) ()
 
     SqFillCoproduct : SqFill (A + B)
     SqFillCoproduct {inl lu} {inl ld} l {inl ru} {inl rd} r u d i j =
         (hcomp (λ where
-            k (i = i0) → decodeEncode l k j
-            k (i = i1) → decodeEncode r k j
-            k (j = i0) → decodeEncode u k i
-            k (j = i1) → decodeEncode d k i)
-        (inl {A = A} {B = B} (SqFillA (encode l .Lift.lower) (encode r .Lift.lower) (encode u .Lift.lower) (encode d .Lift.lower) i j)))
+            k (i = i0) → decodeEncodeInl (l j) (subst-filler isInl l tt j) k
+            k (i = i1) → decodeEncodeInl (r j) (subst-filler isInl r tt j) k
+            k (j = i0) → decodeEncodeInl (u i) (subst-filler isInl u tt i) k
+            k (j = i1) → decodeEncodeInl (d i) (subst-filler isInl d tt i) k)
+        (inl {A = A} {B = B} (SqFillA (λ j → encodeInl (l j) (subst-filler isInl l tt j))
+                                      (λ j → encodeInl (r j) (subst-filler isInl r tt j))
+                                      (λ i → encodeInl (u i) (subst-filler isInl u tt i))
+                                      (λ i → encodeInl (d i) (subst-filler isInl d tt i)) i j)))
     SqFillCoproduct {inr lu} {inr ld} l {inr ru} {inr rd} r u d i j =
         (hcomp (λ where
-            k (i = i0) → decodeEncode l k j
-            k (i = i1) → decodeEncode r k j
-            k (j = i0) → decodeEncode u k i
-            k (j = i1) → decodeEncode d k i)
-        (inr {A = A} {B = B} (SqFillB (encode l .Lift.lower) (encode r .Lift.lower) (encode u .Lift.lower) (encode d .Lift.lower) i j)))
+            k (i = i0) → decodeEncodeInr (l j) (subst-filler isInr l tt j) k
+            k (i = i1) → decodeEncodeInr (r j) (subst-filler isInr r tt j) k
+            k (j = i0) → decodeEncodeInr (u i) (subst-filler isInr u tt i) k
+            k (j = i1) → decodeEncodeInr (d i) (subst-filler isInr d tt i) k)
+        (inr {A = A} {B = B} (SqFillB (λ j → encodeInr (l j) (subst-filler isInr l tt j))
+                                      (λ j → encodeInr (r j) (subst-filler isInr r tt j))
+                                      (λ i → encodeInr (u i) (subst-filler isInr u tt i))
+                                      (λ i → encodeInr (d i) (subst-filler isInr d tt i)) i j)))
     SqFillCoproduct {inl x} {inr y} l _ _ _                 = ⊥*-elim (inl≠inr x y l)
     SqFillCoproduct {inl x} {inl _} _ {inr y} _ u _         = ⊥*-elim (inl≠inr x y u)
     SqFillCoproduct {inl _} {inl x} _ {inl _} {inr y} _ _ d = ⊥*-elim (inl≠inr x y d)
@@ -57,4 +76,3 @@ module SqFillCoproduct where
     SqFillCoproduct {inr x} {inr _} _ {inl y} _ u _         = ⊥*-elim (inl≠inr y x (sym u))
     SqFillCoproduct {inr _} {inr x} _ {inr _} {inl y} _ _ d = ⊥*-elim (inl≠inr y x (sym d))
 
-  {-# BUILTIN SQFILLCOPRODUCT SqFillCoproduct #-}

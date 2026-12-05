@@ -12,5 +12,10 @@ module SqFill where
   open import SqFillNat public
   open import SqFillList public
   open import SqFillMaybe public
-  -- TODO
-  -- open import SqFillW public
+  open import SqFillW public
+
+  {-# BUILTIN SQFILLPI SqFillPi #-}
+  {-# BUILTIN SQFILLSIGMA SqFillSigma #-}
+  {-# BUILTIN SQFILLPRODUCT SqFillProduct #-}
+  {-# BUILTIN SQFILLPATH SqFillPath #-}
+  {-# BUILTIN SQFILLPATHP SqFillPathP #-}

@@ -101,3 +101,8 @@ module Helper where
 
   subst : ∀{ℓa ℓb} {A : Type ℓa} {a a' : A} (B : A → Type ℓb) (p : a ≡ a') → B a → B a'
   subst B p = transport (λ i → B (p i))
+
+  -- subst, at every point of the path
+  subst-filler : ∀ {ℓa ℓb} {A : Type ℓa} {a a' : A} (B : A → Type ℓb) (p : a ≡ a') (b : B a)
+               → PathP (λ i → B (p i)) b (subst B p b)
+  subst-filler B p b = transport-filler (λ i → B (p i)) b

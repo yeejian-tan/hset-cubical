@@ -1,46 +1,10 @@
 -- If you are running mainline Agda, use --cubical
 {-# OPTIONS --cubical=no-glue #-}
 
-open import Agda.Builtin.Cubical.Path
-open import Agda.Primitive.Cubical
-  renaming ( primIMin       to _∧_  -- I → I → I
-           ; primIMax       to _∨_  -- I → I → I
-           ; primINeg       to ~_   -- I → I
-           ; primComp       to comp
-           ; primHComp      to hcomp
-           ; primTransp     to transp)
-
-open import Agda.Primitive
-  using    (Level)
-  renaming (Set   to Type)
+open import Helper
 open import Agda.Builtin.Sigma
 
 module SqPFill where
-
-  module Helper where
-    refl : ∀ {ℓ} {A : Type ℓ} {x : A} → x ≡ x
-    refl {x = x} _ = x
-    {-# INLINE refl #-}
-
-    -- transport is a special case of transp
-    transport : ∀ {ℓ} {A B : Type ℓ} → A ≡ B → A → B
-    transport p a = transp (λ i → p i) i0 a
-
-    transportRefl : ∀ {ℓ} {A : Type ℓ} (x : A) → transport refl x ≡ x
-    transportRefl {A = A} x i = transp (λ _ → A) i x
-
-    transport-filler : ∀ {ℓ} {A B : Type ℓ} (p : A ≡ B) (x : A) → PathP (λ i → p i) x (transport p x)
-    transport-filler p x i = transp (λ j → p (i ∧ j)) (~ i) x
-
-    SquareP : ∀ {ℓ}
-      (A : I → I → Type ℓ)
-      {a₀₀ : A i0 i0} {a₀₁ : A i0 i1} (a₀₋ : PathP (λ j → A i0 j) a₀₀ a₀₁)
-      {a₁₀ : A i1 i0} {a₁₁ : A i1 i1} (a₁₋ : PathP (λ j → A i1 j) a₁₀ a₁₁)
-      (a₋₀ : PathP (λ i → A i i0) a₀₀ a₁₀) (a₋₁ : PathP (λ i → A i i1) a₀₁ a₁₁)
-      → Type ℓ
-    SquareP A a₀₋ a₁₋ a₋₀ a₋₁ = PathP (λ i → PathP (λ j → A i j) (a₋₀ i) (a₋₁ i)) a₀₋ a₁₋
-
-  open Helper
 
   SqPFill : (A : I → I → Type) → Type
   SqPFill A =
@@ -50,11 +14,6 @@ module SqPFill where
     → PathP (λ i → PathP (λ j → A i j) (a₋₀ i) (a₋₁ i)) a₀₋ a₁₋
 
   -- {-# BUILTIN SQPFILL SqPFill #-}
-
-  if_then_else_end : I → I → I → I
-  if i then j else k end = (k ∧ (~ i ∨ j)) ∨ ((i ∨ k) ∧ j)
-
-  {-# INLINE if_then_else_end #-}
 
   module SqPFillPi
     (A : I → I → Type) (B : (i j : I) → A i j → Type)
@@ -105,6 +64,9 @@ module SqPFill where
         b : SquareP (λ i' j' → B i' j' (sqa i' j')) lb rb ub db
         b = SqPFillB sqa lb rb ub db
 
+    SqPFillPiAB' : (A : Type) (B : A → Type) (sqPFillA : SqPFill (λ _ _ → A)) (sqPFillB : (x : A) → SqPFill (λ _ _ → B x))
+      → SqPFill (λ _ _ → (x : A) → B x)
+    SqPFillPiAB' A B sqPFillA sqPFillB {ul} {dl} l {ur} {dr} r u d i j a = sqPFillB a (λ i → l i a) (λ i → r i a) (λ i → u i a) (λ i → d i a) i j
     postulate
       SqFillPiABWrong : Type
 
@@ -129,14 +91,6 @@ module SqPFill where
     data cpd (A B : I → I → Type) (i j : I) : Type where
         inl : A i j → cpd A B i j
         inr : B i j → cpd A B i j
-
-    data ⊥ : Type where
-
-    ⊥-elim : {A : Type} (x : ⊥) → A
-    ⊥-elim ()
-
-    data ⊤ : Type where
-        tt : ⊤
 
     inl≠inr : {A B : I → I → Type} {i j i' j' : I} (x : A i j) (y : B i' j') → (PathP (λ k → cpd A B (if k then i' else i end) (if k then j' else j end)) (inl x) (inr y)) → ⊥
     inl≠inr {A} {B} x y p = transport (λ k → isLeft (p k)) tt

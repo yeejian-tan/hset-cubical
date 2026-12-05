@@ -1,10 +1,10 @@
 {-# OPTIONS --cubical=no-glue #-}
 
--- Experiments for the questions at the bottom of IU.agda, run on the
--- parametrised tower with the edge rules, IUEdge.Step (level 1 over level 0).
+-- Experiments for the questions at the bottom of Archive/IUParam.agda, run on the
+-- parametrised tower with the edge rules, IUParamEdge.Step (level 1 over level 0).
 --
--- IUEdgeExperiments.agda and IUFlatEdgeExperiments.agda are the
--- experiments of IUExperiments.agda / IUFlatExperiments.agda, with the same
+-- Archive/IUParamEdgeExperiments.agda and Archive/IUExperiments.agda are the
+-- experiments of Archive/IUParamExperiments.agda / Archive/IUFlatJExperiments.agda, with the same
 -- definitions and checks, names and order, run on the edge-rule towers.
 -- Differences: in section 0 the encode checks use the per-head encodeEl /
 -- encodeΠ instead of encodeIU, and the decodeEncode-* checks are new;
@@ -22,7 +22,7 @@
 --       Both towers.
 --   (c) of the J towers (encodeIU = J gives the filler of refl ∙ p, not p)
 --       is gone: per head C, encodeC reads the arguments off each point of
---       the edge, and the wall is decodeEncodeC at each point (IUEdge.agda,
+--       the edge, and the wall is decodeEncodeC at each point (Archive/IUParamEdge.agda,
 --       "The edge rules").
 --   (t) and (a) are the regularity gaps; (b) is stuck pattern matching.
 --   Verdicts that changed from the J towers: encode-El', encode-Π-closed-dom,
@@ -133,9 +133,9 @@ open import Agda.Builtin.Sigma
 open import SqFillDef
 open import SqFillWGeneral using (SqFillΣW)
 open import SqFillSigma using (SqFillΣFrom; SqFillSigma)
-import IUEdge as Tower
+import Archive.IUParamEdge as Tower
 
-module IUEdgeExperiments where
+module Archive.IUParamEdgeExperiments where
   -- the universe at level 1, parametrised by level 0
   open Tower.Step (Tower.IUEl 0) (Tower.sqFillIU 0) (Tower.sqFillIUEl 0)
   open Tower using (subst-filler)

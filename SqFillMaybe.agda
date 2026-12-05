@@ -16,41 +16,47 @@ module SqFillMaybe where
           isNothing nothing = ⊤
           isNothing (just y) = ⊥
 
-      MaybeCover : (c c' : Maybe A) → Type ℓ
-      MaybeCover nothing nothing   = ⊤*
-      MaybeCover nothing (just _)  = ⊥*
-      MaybeCover (just x) (just y) = x ≡ y
-      MaybeCover (just _) nothing  = ⊥*
+      -- edge rules (cf. IU.agda): per constructor, pointwise, no J
+      isNothing : Maybe A → Type
+      isNothing nothing = ⊤
+      isNothing (just _) = ⊥
 
-      reflCode : (c : Maybe A) → MaybeCover c c
-      reflCode nothing = tt*
-      reflCode (just x) = refl
+      decodeEncodeNothing : (z : Maybe A) → isNothing z → nothing ≡ z
+      decodeEncodeNothing nothing _ = refl
+      decodeEncodeNothing (just _) ()
 
-      encode : {c c' : Maybe A} → c ≡ c' → MaybeCover c c'
-      encode {c = c} p = transport (λ i → MaybeCover c (p i)) (reflCode c)
+      isJust : Maybe A → Type
+      isJust (just _) = ⊤
+      isJust nothing = ⊥
 
-      decode : {c c' : Maybe A} → MaybeCover c c' → c ≡ c'
-      decode {c = nothing} {c' = nothing} _ = refl
-      decode {c = just x} {c' = just y} = cong just
+      encodeJust : (z : Maybe A) → isJust z → A
+      encodeJust (just x) _ = x
+      encodeJust nothing ()
 
-      decodeEncode : {c c' : Maybe A} (p : c ≡ c') → decode (encode p) ≡ p
-      decodeEncode {c = nothing} = J (λ c' p → decode (encode p) ≡ p) refl
-      decodeEncode {c = just x} = J (λ c' p → decode (encode p) ≡ p) (cong (cong just) (transportRefl refl))
+      decodeJust : A → Maybe A
+      decodeJust x = just x
+
+      decodeEncodeJust : (z : Maybe A) (h : isJust z) → decodeJust (encodeJust z h) ≡ z
+      decodeEncodeJust (just _) _ = refl
+      decodeEncodeJust nothing ()
 
     SqFillMaybe : SqFill (Maybe A)
     SqFillMaybe {nothing} {nothing} l {nothing} {nothing} r u d i j =
         (hcomp (λ where
-            k (i = i0) → decodeEncode l k j
-            k (i = i1) → decodeEncode r k j
-            k (j = i0) → decodeEncode u k i
-            k (j = i1) → decodeEncode d k i) nothing)
+            k (i = i0) → decodeEncodeNothing (l j) (subst-filler isNothing l tt j) k
+            k (i = i1) → decodeEncodeNothing (r j) (subst-filler isNothing r tt j) k
+            k (j = i0) → decodeEncodeNothing (u i) (subst-filler isNothing u tt i) k
+            k (j = i1) → decodeEncodeNothing (d i) (subst-filler isNothing d tt i) k) nothing)
     SqFillMaybe {just lu} {just ld} l {just ru} {just rd} r u d i j =
         (hcomp (λ where
-            k (i = i0) → decodeEncode l k j
-            k (i = i1) → decodeEncode r k j
-            k (j = i0) → decodeEncode u k i
-            k (j = i1) → decodeEncode d k i)
-        (just (sqFillA (encode l) (encode r) (encode u) (encode d) i j)))
+            k (i = i0) → decodeEncodeJust (l j) (subst-filler isJust l tt j) k
+            k (i = i1) → decodeEncodeJust (r j) (subst-filler isJust r tt j) k
+            k (j = i0) → decodeEncodeJust (u i) (subst-filler isJust u tt i) k
+            k (j = i1) → decodeEncodeJust (d i) (subst-filler isJust d tt i) k)
+        (just (sqFillA (λ j → encodeJust (l j) (subst-filler isJust l tt j))
+                       (λ j → encodeJust (r j) (subst-filler isJust r tt j))
+                       (λ i → encodeJust (u i) (subst-filler isJust u tt i))
+                       (λ i → encodeJust (d i) (subst-filler isJust d tt i)) i j)))
     SqFillMaybe {nothing} {just y} l _ _ _                     = ⊥-elim (nothing≠just l)
     SqFillMaybe {nothing} {nothing} _ {just y} _ u _           = ⊥-elim (nothing≠just u)
     SqFillMaybe {nothing} {nothing} _ {nothing} {just y} _ _ d = ⊥-elim (nothing≠just d)
@@ -58,4 +64,3 @@ module SqFillMaybe where
     SqFillMaybe {just x} {just _} _ {nothing} _ u _            = ⊥-elim (nothing≠just (sym u))
     SqFillMaybe {just _} {just x} _ {just _} {nothing} _ _ d   = ⊥-elim (nothing≠just (sym d))
 
-  {-# BUILTIN SQFILLMAYBE SqFillMaybe #-}

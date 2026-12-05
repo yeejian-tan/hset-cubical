@@ -10,4 +10,3 @@ module SqFillProduct where
     SqFillProduct {lu} {ld} l {ru} {rd} r u d i j .fst = SqFillA (cong fst l) (cong fst r) (cong fst u) (cong fst d) i j
     SqFillProduct {lu} {ld} l {ru} {rd} r u d i j .snd = SqFillB (cong snd l) (cong snd r) (cong snd u) (cong snd d) i j
 
-  {-# BUILTIN SQFILLPRODUCT SqFillProduct #-}

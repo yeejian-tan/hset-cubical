@@ -1,9 +1,9 @@
 {-# OPTIONS --cubical=no-glue #-}
 
--- Experiments for the questions at the bottom of IU.agda, run on the
--- parametrised tower IU.Step (universe at level 1 over level 0).
+-- Experiments for the questions at the bottom of Archive/IUParam.agda, run on the
+-- parametrised tower IUParam.Step (universe at level 1 over level 0).
 --
--- IUExperiments.agda and IUFlatExperiments.agda contain exactly the
+-- Archive/IUParamExperiments.agda and Archive/IUFlatJExperiments.agda contain exactly the
 -- same definitions and checks, with the same names and in the same order;
 -- only the tower they open differs.  A check that passes is live code; a
 -- check that fails is commented out, followed by the residual Agda
@@ -123,9 +123,9 @@ open import Agda.Builtin.Sigma
 open import SqFillDef
 open import SqFillWGeneral using (SqFillΣW)
 open import SqFillSigma using (SqFillΣFrom; SqFillSigma)
-import IU as Tower
+import Archive.IUParam as Tower
 
-module IUExperiments where
+module Archive.IUParamExperiments where
   -- the universe at level 1, parametrised by level 0
   open Tower.Step (Tower.IUEl 0) (Tower.sqFillIU 0) (Tower.sqFillIUEl 0)
 
@@ -210,7 +210,7 @@ module IUExperiments where
   -- followed by hcomps with constant walls, so this is what they hinge on.
   --
   -- Transport along a constant line is the identity only on a parameterless
-  -- data type: IU.Step.IU is parametrised (by the Step module parameters), so
+  -- data type: IUParam.Step.IU is parametrised (by the Step module parameters), so
   -- Agda generates a transpIU that pattern-matches, and it is stuck on a
   -- neutral argument (t).  hcomp with a constant system over a neutral base
   -- never reduces, not even for ℕ (a).  Hence encodeIU refl is not the
@@ -685,7 +685,7 @@ module IUExperiments where
   -- a constant open box around the naive filler: the walls  decodeEncodeIU l k j
   -- are J on a non-refl line (not constant), and the arguments are  encodeIU l,
   -- the filler of  refl ∙ l  (c).  With the edge rules every shape holds
-  -- (IUEdgeExperiments.agda, IUFlatEdgeExperiments.agda).
+  -- (Archive/IUParamEdgeExperiments.agda, Archive/IUExperiments.agda).
   ----------------------------------------------------------------------
 
   -- same head (the edge towers export this; here it is local)
